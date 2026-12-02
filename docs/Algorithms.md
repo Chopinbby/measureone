@@ -853,12 +853,12 @@ the six-month limit: a reschedule may push a plan past it on purpose.
   **The second half of a minutes plan is NOT light** (1.05 to 1.20 times the first half), unlike the design simulation's 0.65, which
   priced a return at a third. That is the evidence for the "light second half" question below; it was measured with the simulation
   above (a perfect learner at the app's price).
-- **Left out, on purpose.** The wizard's draft is on today's plan until Pass 144 decides the default, so the new count reaches only
+- **Left out, on purpose.** The wizard's draft is on today's plan (Pass 144 left new pieces there, on the owner's word), so the new count reaches only
   a piece switched in Settings. `handleSetReviewModel` (`App.jsx`) goes through `pieceWithReviewModel` (`lib/minutesPlan.js`), which writes
   `reviewModel` and, for a piece planned by minutes, re-derives its length for the plan it is now on (both ways; a piece planned by days gets the
   switch and nothing else). It was a bare write until the pass's own review found a minutes piece kept its old length until the next load or
   Settings save; a test pins that the length after a switch is the length a reload gives. The days-mode "At least N min/day needed" figure still counts joins and prices
-  introductions only (Pass 144). A bigger typical run time SHORTENS a plan (60 measures at 60 minutes: 126 days with none, 105 with
+  introductions only (measured in Pass 144 and left: counting joins is closer to the real load than leaving them out; [Decisions.md](Decisions.md#review-model-pass-144-build-2026-11-23)). A bigger typical run time SHORTENS a plan (60 measures at 60 minutes: 126 days with none, 105 with
   a 10-minute run, 80 with a 30-minute run): the placement fills toward the plan's average load, so heavier days bring reviews
   earlier; it is the real placement's behavior, not a fault of the count.
 
@@ -2424,7 +2424,7 @@ four passes in each stage, whatever the chunk's difficulty or the plan's length.
 v2 replaces that for a piece whose `piece.reviewModel` is `2` (a field Pass 138 adds;
 `null` means today's model). **A piece already in progress keeps today's model until the
 owner presses "Update this piece's review plan" in its Settings, and a new piece gets the new
-model only when the owner says so (Pass 144).** Three things apply to every piece whichever
+model only when the owner says so (Pass 144 left it so: [Decisions.md](Decisions.md#review-model-pass-144-build-2026-11-23)).** Three things apply to every piece whichever
 model it is on, because they only change what a card shows or says: the time estimate and timers
 on cards (Pass 137), "Need N clean reps in a row", and the timer alert (rule 9).
 
@@ -2583,7 +2583,7 @@ are the outcomes the code calls `pass`, `soft-miss` and `fail` (`SESSION_OUTCOME
      one line: "Today's review is a join: play mm. 23–26 ..." or "Today's review is a Focus block: ..."; Piece Map's chunk
      detail says "Next review: a join, mm. 23–26", "a Focus block" or "this chunk". Wording proposed, to be confirmed.
    - **Not done, on purpose.** Revival keeps its own plan (`computeRevivalPlan` still lists transitions for practice;
-     it has no ladder); the days-mode "min/day needed" figure in `ScheduleFields` still counts transitions and combos (Pass 144;
+     it has no ladder); the days-mode "min/day needed" figure in `ScheduleFields` still counts transitions and combos (measured in Pass 144 and left;
      the minutes-mode day count was Pass 143's and is built: [Minutes plans on review model 2](#minutes-plans-on-review-model-2-pass-143)); the Progress "Estimated vs. actual" panel
      still lists a join's old history, and a join's time is logged under the visiting chunk against that chunk's estimate
      (Pass 145 learns time by form).
@@ -2831,7 +2831,7 @@ Piece Map's "Related chunks" drops joins and its chunk detail says what the next
 "Estimated vs. actual" panel is left as it is (history is kept; a join's time counts under the visiting chunk);
 Interleaved eligibility is base chunks only (`TodayTab`); the revival reassessment walk was already base chunks only
 and revival's own plan is untouched; `history.js` keeps joins' old sessions as history; `maintenance.js` lists base
-chunks only and prices by form; `ScheduleFields`' minutes-mode day count is Pass 143's (built), and its days-mode "min/day needed" figure is left for Pass 144.
+chunks only and prices by form; `ScheduleFields`' minutes-mode day count is Pass 143's (built), and its days-mode "min/day needed" figure was measured in Pass 144 and left as it was.
 
 **What builds each rule** (the backlog's pass numbers; each pass applies only to a piece on
 `reviewModel` 2 unless it says so): 137 shows a time estimate and a timer on every card
@@ -2857,13 +2857,14 @@ the simulation in Decisions.md is then re-run with the answer):
   (built that way).
 - *Whether the protected third and the 2-extra-intervals slip hold up* in the real
   placement: **measured in Pass 140** on the real code (Decisions.md, "Review model, Pass 140 build"): the
-  protected third costs about 0.03 of evenness (0.407 with it, 0.380 without) and the slip rarely acts. Pass 144
-  re-runs the 48-scenario grid once joins and run-throughs exist.
+  protected third costs about 0.03 of evenness (0.407 with it, 0.380 without) and the slip rarely acts. **Re-run in Pass 144** on the 48
+  plans with joins as returns and run-throughs in: the third costs 0.011 (0.372 with it, 0.361 without) and 0.006 of Holding; evenness 0.374 against today's 0.466, Holding 0.908
+  against 0.511 (worst plan 0.733); the join rule is why Holding is not higher ([Decisions.md](Decisions.md#review-model-pass-144-build-2026-11-23)).
 - *A light second half.* All introductions finish by the plan's midpoint, so the back of a plan
   is light in the design simulation (0.65 of the first half, with a return priced at a third). **Measured in Pass 143 on the real
   code at the app's own price, for plans set by minutes per day: not light** (the second half is 1.05 to 1.20 times the first, nine
   seeded pieces). Spreading introductions later was not built and the evidence for it is gone for those plans; whether it matters for
-  a plan set by days is for Pass 144's grid.
+  a plan set by days: **measured in Pass 144 on the 48 plans, not light there either** (the second half averages 1.25 times the first, 1.08 to 1.44), so spreading introductions later has no evidence behind it on either kind of plan.
 
 ## What's due — the live maintenance query
 

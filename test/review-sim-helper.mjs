@@ -180,7 +180,10 @@ export function runPlan(piece, { throughDay, price = 1, afterDay = null } = {}) 
       minutes += byId[id].effort * EFFORT_TO_MIN * (isReview ? price : 1);
       p = logSession(p, generateAllChunks(p), id, d, date);
     }
-    rows.push({ day: d, type: "learning", minutes, tasks: ids });
+    // Pass 144: an early whole-piece run-through (review model 2, Pass 142) sits on top of
+    // the day's tasks and is never a task, so it is kept beside `minutes`, not in it: every
+    // number measured before this pass reads `minutes` and stays what it was.
+    rows.push({ day: d, type: "learning", minutes, tasks: ids, runThroughMinutes: day.runThroughMinutes || 0 });
     if (afterDay) afterDay(p, d, rows);
   }
   return { piece: p, rows };
@@ -189,9 +192,13 @@ export function runPlan(piece, { throughDay, price = 1, afterDay = null } = {}) 
 // How even the daily load was (the coefficient of variation: the spread of the
 // days' minutes divided by their mean, the figure the design simulation used)
 // and how far the chunks got.
-export function measureRun(piece, rows) {
+// `withRunThroughs` (Pass 144) adds each day's early run-through minutes to that day's load,
+// which is what a person would actually spend; left off, the figures are the ones every
+// earlier pass recorded (tasks only).
+export function measureRun(piece, rows, { withRunThroughs = false } = {}) {
   const practice = rows.filter((r) => r.type === "learning");
-  const mins = practice.map((r) => r.minutes);
+  const mins = practice.map((r) => r.minutes + (withRunThroughs ? r.runThroughMinutes || 0 : 0));
+  if (withRunThroughs) rows = rows.map((r) => (r.type === "learning" ? { ...r, minutes: r.minutes + (r.runThroughMinutes || 0) } : r));
   const mean = mins.reduce((a, b) => a + b, 0) / (mins.length || 1);
   const sd = Math.sqrt(mins.reduce((a, b) => a + (b - mean) ** 2, 0) / (mins.length || 1));
   const chunks = generateAllChunks(piece).practiceChunks;

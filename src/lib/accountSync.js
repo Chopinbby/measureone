@@ -2945,6 +2945,11 @@ const FIELD_INFO = {
     label: "Typical run time",
     format: (v) => (Number.isFinite(v) && v > 0 ? `${Math.floor(v / 60)} min ${v % 60} sec` : null),
   },
+  // Pass 144: the review plan switch (piece.reviewModel). Absent or null is the earlier plan and 2 is
+  // the updated one, in the words Settings' "Review plan" panel uses, so two devices that disagree
+  // about it are asked "Review plan: the updated plan on this device, the earlier plan on your other
+  // device" and not "Review model: 2 on this device, not set on your other device".
+  reviewModel: { label: "Review plan", format: (v) => (v === 2 ? "the updated plan" : v === null || v === undefined ? "the earlier plan" : null) },
   homeKey: { label: "Home key", format: describeKey },
   otherKeys: { label: "Other keys", format: (v) => (Array.isArray(v) ? (v.length ? v.map(describeKey).filter(Boolean).join(", ") : "none") : null) },
   bpmZones: { label: "Tempo zones", format: countField("zone", "zones") },

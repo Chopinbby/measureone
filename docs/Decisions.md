@@ -4817,9 +4817,54 @@ person's minutes per day, the six-month limit, the search, the cache, or a piece
 tests in `test/minutes-plan.test.mjs`. **Effect on stored data:** `daysToLearn` of a minutes piece on the updated plan is re-derived at every load, so such a piece gets its new length the next time it loads
 (and uploads once, as any changed piece does). No such piece is real yet (new pieces start on the earlier plan), so only test pieces move.
 
+**The join rule and the min/day figure, decided (2026-12-03).** *The min/day figure:* her word, "fix the m/day in a separate pass". It was started in its own
+session from `main` (branch `claude/xenodochial-wilson-08f939`) and is not built here. *The join rule:* her word, "I think i'd like my version". She had understood
+that after a join A to B, the join B to C comes up soon, so B's two halves make a whole pass (the first and last chunk getting a whole turn instead). **That was
+never built:** Pass 141 recorded "nothing supplies it; half passes bank". Her worry ("won't the chunk just indefinitely have a .5 useless credit?") is right in
+substance, and the code shows why. A chunk moves up only on its own turn, which adds a whole pass. The count goes back to 0 at a move-up (`passesAfter` in
+`computeLadderAdvance`), and a Partial pass resets it too. So an unpaired half helps only if a second half arrives before the chunk moves up; otherwise it is
+thrown away. Measured on the 48 plans with today's rule:
+- 980 halves were thrown away at a move-up, and 84 chunks ended their plan holding an unpaired half.
+- After a chunk got a half, its other half came next only about 40% of the time.
+- On 75-day plans, a chunk reached its count on a join 136 times in 9 plans, and each time waited a median 6 days for its next whole turn.
+
+*Her version, as measured in a scratch copy.* The choices below are mine and are to be confirmed when the version is built:
+- A chunk left with an unpaired half after a join or Focus block has its next turn brought forward, to a window from tomorrow to the day after.
+- That turn is the join on the chunk's other side, and on it the chunk may move up (two halves are a whole turn).
+- The first and last chunk, or a chunk whose neighbour on that side is not learned yet, play the chunk itself whole instead.
+- That join's neighbour gets half, so the chain goes on until it reaches a chunk in Holding or one not learned yet.
+- A chain join counts as the chunk's join in its usual order.
+
+| 48 plans | today's rule | one-line variant | **her version** |
+|---|---|---|---|
+| chunks in Holding at the end, mean | 0.908 | 0.979 | **0.983** |
+| worst plan | 0.733 | 0.800 | **0.840** |
+| plans below 90% | 22 | 2 | **1** |
+| 75-day plans | 0.822 | 0.926 | **0.983** |
+| evenness (lower is more even) | 0.374 | 0.367 | **0.427** |
+| busiest week against the average | 1.47 | 1.45 | **1.49** |
+| practice time against today's rule | 1.00 | 0.98 | **1.055** |
+| joins played | 4,412 | 4,243 | **7,971** |
+| halves thrown away at a move-up | 980 | 2,037 | **301** |
+
+My scratch copy of today's rule reproduces the grid above exactly (0.374, 0.908, 0.733, 22), so the three columns compare like with like.
+
+**What her version costs:**
+- About 5.5% more practice time (8% on 45-day plans).
+- Less even days: 0.427 against 0.374. That is still inside her Pass 140 stop rule (an average worse than 0.45 is bad) and more even than the earlier plan's 0.466. By plan length it is 0.460 at 75 days and 0.535 at 120.
+- About 80% more joins.
+- 30-day plans dip from 1.00 to 0.986.
+
+**To be built as its own pass after this one is merged.** It touches:
+- `lib/reviewForms.js` and the ladder context.
+- The session handlers in `App.jsx`, because a neighbour's dates now move.
+- Undo: `reversePartnerCredits` must put the neighbour's dates back.
+- The learner in `lib/minutesPlan.js` and `test/review-sim-helper.mjs`, so minutes plan lengths will change.
+- The recorded tests.
+
 **Open, found while building** (none blocks a later pass):
-- **Holding on 45 and 75 day plans (the join rule).** Hers, above. The test pins it as a known shortfall.
-- **The days-mode "min/day needed" figure** understates on either plan. Hers, above.
+- **Holding on 45 and 75 day plans (the join rule): decided 2026-12-03, her version (the other half comes soon), to be built in its own pass after this one merges.** See "The join rule and the min/day figure, decided" above. Until then the test pins today's shortfall.
+- **The days-mode "min/day needed" figure** understates on either plan: decided 2026-12-03, fixed in its own pass (its own session), not here.
 - **The ladder editor's six boxes that do nothing on the updated plan: hidden (her word, 2026-12-01).** Closed. They come back on the earlier plan with the values she had.
 - **Strict average against 10% leeway for minutes plans: decided, 10% (her word, 2026-12-01).** Built after the Pass 144 commit, as its own change (`lib/minutesPlan.js`), see "The minutes plan's leeway" above. **The 117-against-126-day jitter and the first-load cost** (Pass 143's) were not looked at again: no new data.
 - **The plan as first drawn holds about a quarter of the real minutes** (above): relevant to Tier 13's finish forecast (Pass 147). Owner: Pass 147.

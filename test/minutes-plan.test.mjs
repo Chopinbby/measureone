@@ -12,6 +12,7 @@ import { validateAndMigratePiece } from "../src/lib/storage.js";
 import {
   MAX_MINUTES_PLAN_DAYS,
   MIN_MINUTES_PLAN_DAYS,
+  MINUTES_PLAN_LEEWAY,
   modelTwoMinutesPlan,
   reconcileMinutesPlan,
   pieceWithReviewModel,
@@ -71,10 +72,12 @@ describe("[Pass 143] the length follows the plan played forward", () => {
   });
 
   test("recorded lengths (they change only if the schedule's price or the ladder changes: re-record then)", () => {
-    // Recorded 2026-11-22 with EFFORT_TO_MIN 2.5, the Pass 139 pass table and Pass 140 windows.
+    // Recorded 2026-11-22 with EFFORT_TO_MIN 2.5, the Pass 139 pass table and Pass 140 windows,
+    // and re-recorded 2026-12-01 when the average day was allowed 10% over the budget (the
+    // third length was 121 with a strict average).
     assert.deepEqual({ ...planOf(mk({ N: 60, mix: BAL, minutesPerDay: 30 })) }, { days: 126, fits: true });
     assert.deepEqual({ ...planOf(mk({ N: 100, mix: BAL, minutesPerDay: 60 })) }, { days: 89, fits: true });
-    assert.deepEqual({ ...planOf(mk({ N: 100, mix: EASY, minutesPerDay: 30 })) }, { days: 121, fits: true });
+    assert.deepEqual({ ...planOf(mk({ N: 100, mix: EASY, minutesPerDay: 30 })) }, { days: 104, fits: true });
   });
 
   test("a plan that fits really does: played forward, the piece is learned inside it and the average day is within the budget", () => {
@@ -84,11 +87,11 @@ describe("[Pass 143] the length follows the plan played forward", () => {
       assert.equal(plan.fits, true, `N=${N} budget ${budget} should fit`);
       const run = playMinutesPlan(planStructureOf(piece), plan.days);
       assert.ok(run.learnedDay != null && run.learnedDay <= plan.days, "every chunk is in Holding inside the plan");
-      assert.ok(average(run.minutes) <= budget, `average ${average(run.minutes).toFixed(1)} is within ${budget}`);
+      assert.ok(average(run.minutes) <= budget * (1 + MINUTES_PLAN_LEEWAY), `average ${average(run.minutes).toFixed(1)} is within ${budget} plus its leeway`);
       // and it is the end of what the search could shorten: the day before does not fit.
       if (plan.days > MIN_MINUTES_PLAN_DAYS) {
         const shorter = playMinutesPlan(planStructureOf(piece), plan.days - 1);
-        assert.ok(shorter.learnedDay == null || average(shorter.minutes) > budget, "one day shorter does not fit");
+        assert.ok(shorter.learnedDay == null || average(shorter.minutes) > budget * (1 + MINUTES_PLAN_LEEWAY), "one day shorter does not fit");
       }
     }
   });
@@ -166,9 +169,34 @@ describe("[Pass 143] the length follows the plan played forward", () => {
   });
 });
 
+describe("[Pass 144] the average day may run 10% over the minutes per day (her word, 2026-12-01)", () => {
+  test("the leeway is 10%", () => {
+    assert.equal(MINUTES_PLAN_LEEWAY, 0.1);
+  });
+
+  test("a plan that fits only because of the leeway: shorter than the strict length, and its average day is over the budget by less than 10%", () => {
+    // 100 balanced measures at 45 minutes a day: a strict average needed 107 days (recorded
+    // 2026-12-01); with the band it is 89, the same length as at 60 minutes a day.
+    const piece = mk({ N: 100, mix: BAL, minutesPerDay: 45 });
+    const plan = planOf(piece);
+    assert.deepEqual({ ...plan }, { days: 89, fits: true });
+    const run = playMinutesPlan(planStructureOf(piece), plan.days);
+    assert.ok(run.learnedDay != null && run.learnedDay <= plan.days, "every chunk is in Holding inside the plan");
+    assert.ok(average(run.minutes) > 45, `average ${average(run.minutes).toFixed(1)} is over 45, so a strict rule would not accept it`);
+    assert.ok(average(run.minutes) <= 45 * 1.1, `average ${average(run.minutes).toFixed(1)} is within 10% of 45`);
+  });
+
+  test("the budget is still the person's number: nothing here changes minutesPerDay", () => {
+    const piece = mk({ N: 100, mix: BAL, minutesPerDay: 45 });
+    assert.equal(reconcileMinutesPlan(piece).minutesPerDay, 45);
+  });
+});
+
 describe("[Pass 143] six months is the limit", () => {
   test("a budget that cannot be met in six months gets six months and says it does not fit", () => {
-    const piece = mk({ N: 100, mix: BAL, minutesPerDay: 30 });
+    // 200 balanced measures at 30 minutes a day. (100 measures at 30 did not fit with a strict
+    // average and does, at 182 days, with the 10% band.)
+    const piece = mk({ N: 200, mix: BAL, minutesPerDay: 30 });
     const plan = planOf(piece);
     assert.equal(MAX_MINUTES_PLAN_DAYS, 183);
     assert.deepEqual({ ...plan }, { days: 183, fits: false });

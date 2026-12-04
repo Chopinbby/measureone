@@ -818,6 +818,13 @@ the six-month limit: a reschedule may push a plan past it on purpose.
   plan's end, then a day before), so the answer is "a length that fits and the day before does not", not "the shortest that ever
   fits", and a few lengths above it may not fit. A weekly walk down from six months was tried and was no steadier as the budget
   changed (22 budgets), so it was not kept.
+- **The average day may run 10% over the minutes per day (the owner's word, 2026-12-01): `MINUTES_PLAN_LEEWAY`, 0.1, in `fitsAt`.** The Pass 143 test was strict (average no more than
+  the budget); it is now "no more than the budget times 1.1". The band is the same one the scheduler's own minutes plans use, the simulated learner is perfect, and a real day swings around
+  its average anyway. Only the test of "fits" has it: `minutesPerDay` stays the number the person typed, everywhere it is shown. Measured on the real code (balanced unless noted, 7 days a
+  week): 100 measures at 45 minutes a day 107 days strict, 89 now (the same as at 60 or 90); 100 easy at 30 minutes 121 strict, 104 now; 100 hard at 60 minutes 111 strict, 100 now; 100
+  hard at 45 minutes did not fit strictly and is 164 now; 200 at 60 minutes did not fit strictly and is 179 now; 200 at 90 minutes 102 strict, 94 now; **100 balanced at 30 minutes, which
+  did not fit in six months, fits at 182 days (just inside the limit)**. A piece whose length is set by the shortest the ladder can finish (60 balanced measures: 126 days at every budget
+  from 30 to 90) is unchanged, and so is any budget that is loose. The jitter note above still applies. Tests: `test/minutes-plan.test.mjs`, "[Pass 144] the average day may run 10% over".
 - **Six months is the limit (the owner's, 2026-11-22): `MAX_MINUTES_PLAN_DAYS`, 183.** A budget that cannot be met inside it gets 183
   days and `fits: false`, and Settings (`ScheduleFields.jsx`) shows "This plan will not fit in 6 months at this pace" with the
   length it set. For a piece on model 2 the earlier "over 3 months" note is replaced by this one (its plans normally run past three

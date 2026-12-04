@@ -522,7 +522,7 @@ chunking, scheduling, and confidence are actually computed, see
 
 - **A minutes plan on review model 2 is PLAYED FORWARD, never a formula, and the count never reads the clock or the piece's progress (Pass 143).**
   `lib/minutesPlan.js` runs a simulated learner (every task done, every attempt a Full pass, constant tempo) through the real timeline, ladder
-  and due list and searches for the shortest plan whose average practice day, until every chunk is in Holding, is within the minutes per day;
+  and due list and searches for the shortest plan whose average practice day, until every chunk is in Holding, is within the minutes per day plus 10% (`MINUTES_PLAN_LEEWAY`, her word 2026-12-01);
   the length is capped at 183 days (the owner's six months) and Settings alerts when it cannot fit. **It is a pure function of the piece's
   structure** (`planStructureOf`: a whitelist, so a field not on it cannot move a length): `daysToLearn` is re-derived on every load, so a value
   that read today's date, the start date, the logged practice or a reschedule marker would move every time the app opened (a test stubs the
@@ -1831,7 +1831,7 @@ silently.
 - **Pass 143** — the day count of a plan set by minutes per day, for a piece on the new review plan: the plan is played forward with a simulated learner (`lib/minutesPlan.js`, through the
   real timeline, ladder and due list) and the shortest length whose average practice day, until every chunk is learned, fits the minutes per day is used; capped at six months (183 days, the
   owner's limit) with a plain alert in Settings. **Measured, against the card's assumption: the earlier rule was too SHORT, not too long** (the same length at 30 and 60 minutes a day, a plan
-  far over its budget), so lengths are now longer (100 measures at 30 minutes a day does not fit in six months), and **the second half of a minutes plan is not light** (1.05 to 1.20 times the
+  far over its budget), so lengths are now longer (100 measures at 30 minutes a day did not fit in six months; with the 10% leeway she added on 2026-12-01 it fits at 182 days), and **the second half of a minutes plan is not light** (1.05 to 1.20 times the
   first). The lengths follow the schedule's price only: Pass 145 (display only) does not lower them. A piece on today's plan is unchanged (44, 75 and 152 days, recorded). Built 2026-11-22,
   **merged 2026-11-23 (PR #111, merge commit `c48f358`)**. [`Algorithms.md`](docs/Algorithms.md#minutes-plans-on-review-model-2-pass-143), [`Decisions.md`](docs/Decisions.md#review-model-pass-143-build-2026-11-22)
 - **Pass 144** — the overhaul checked as one thing, no new rule: the 48-plan grid re-run on the real code with joins and run-throughs in (evenness 0.374 against today's 0.466; Holding 0.908

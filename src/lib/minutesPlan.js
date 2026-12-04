@@ -213,13 +213,20 @@ export function playMinutesPlan(structure, days) {
 
 const average = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 
+// How far over the minutes per day the average practice day may run and still count
+// as fitting: 10% (the owner's word, 2026-12-01; the same band the scheduler's own
+// minutes plans use). The simulated learner is perfect, and a real day swings around
+// its average anyway, so the plan is not lengthened for a few minutes. The budget the
+// person set is unchanged everywhere it is shown; only this test of "fits" has the band.
+export const MINUTES_PLAN_LEEWAY = 0.1;
+
 // Does a plan of `days` fit the budget? Learned inside the plan, and the average
 // practice day (from day 1 to the day the last chunk reached Holding) no more than
-// the budget. What happens after the piece is learned is maintenance, shown as due
-// reviews, and does not set the length.
+// the budget plus its leeway. What happens after the piece is learned is maintenance,
+// shown as due reviews, and does not set the length.
 function fitsAt(structure, budget, days) {
   const { minutes, learnedDay } = playMinutesPlan(structure, days);
-  return learnedDay != null && average(minutes) <= budget;
+  return learnedDay != null && average(minutes) <= budget * (1 + MINUTES_PLAN_LEEWAY);
 }
 
 // How the search finds the length: a bisection between the shortest plan tried and six

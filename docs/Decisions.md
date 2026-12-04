@@ -4660,7 +4660,7 @@ figure is left for Pass 144. The new file `src/lib/minutesPlan.js` was accepted 
   byte-identical, so the floor exists once. **Two files outside the card's Touches list changed by one import line each**
   (`storage.js`, `pieceMerge.js`: they call the new function); a test fails if either calls the old one directly.
 - **The learner is perfect and the tempo is constant** (no strong passes): the SHORTEST plan. Stated in the code and the docs.
-- **Strict average, no leeway.** The three seeded pieces (of nine) that did not fit were 2% to 44% over; a 10% leeway (the band the scheduler uses for
+- **Strict average, no leeway.** *(Changed 2026-12-01: she chose a 10% leeway; see "Review model, Pass 144 build", "The minutes plan's leeway".)* The three seeded pieces (of nine) that did not fit were 2% to 44% over; a 10% leeway (the band the scheduler uses for
   a minutes plan) would turn the nearest into fits (100 measures at 30 minutes a day averaged 33 at six months). Hers to decide; see below.
 - **The cost:** 0.1 to 1.3 seconds the first time a model-2 minutes piece loads (60 to 400 measures), remembered per structure after. The pass's
   review timed it again on a busy machine: 0.3 to 0.6 seconds at 48 to 100 measures and about 1 to 2 seconds at 400, once per structure and again
@@ -4809,11 +4809,19 @@ transitions are tasks again on the updated plan; Undo no longer takes a neighbou
 the story merged two different chunks, so the combining code never ran; a check on the same-chunk merge was added and now catches it)**; the "how did that feel?" number changes a run-through's price; a run-through every practice day; a join's half pass made a full pass for the visiting chunk (the join rule changed: caught on purpose, by the
 known-shortfall band and the join check); the account Review forgets the switch's words. Both re-breaks that "didn't fail" were holes in the test, as the project's rule says to treat them, and both were closed.
 
+**The minutes plan's leeway (her word, 2026-12-01: "have 10% leeway for minutes per day plans").** `fitsAt` in `lib/minutesPlan.js` now accepts a plan whose average practice day is at most the
+minutes per day times 1.1 (`MINUTES_PLAN_LEEWAY`); it was strictly the minutes per day. Measured on the real code, strict against 10%: 100 balanced measures at 45 minutes 107 days, 89;
+100 easy at 30 minutes 121, 104; 100 hard at 60 minutes 111, 100; 100 hard at 45 minutes did not fit, 164; 200 at 60 minutes did not fit, 179; 200 at 90 minutes 102, 94; **100 balanced at 30 minutes did not
+fit in six months and fits at 182 days**; 60 balanced measures stay 126 days at every budget (the ladder's own shortest length) and a loose budget is unchanged. Not changed: what is shown as the
+person's minutes per day, the six-month limit, the search, the cache, or a piece on the earlier plan or planned by days. A re-break (leeway 0, 20%, or the band not applied) fails 3, 1 and 3 of the 42
+tests in `test/minutes-plan.test.mjs`. **Effect on stored data:** `daysToLearn` of a minutes piece on the updated plan is re-derived at every load, so such a piece gets its new length the next time it loads
+(and uploads once, as any changed piece does). No such piece is real yet (new pieces start on the earlier plan), so only test pieces move.
+
 **Open, found while building** (none blocks a later pass):
 - **Holding on 45 and 75 day plans (the join rule).** Hers, above. The test pins it as a known shortfall.
 - **The days-mode "min/day needed" figure** understates on either plan. Hers, above.
 - **The ladder editor's six boxes that do nothing on the updated plan: hidden (her word, 2026-12-01).** Closed. They come back on the earlier plan with the values she had.
-- **Strict average against 10% leeway for minutes plans, the 117-against-126-day jitter and the first-load cost** (Pass 143's) were not looked at again: no new data.
+- **Strict average against 10% leeway for minutes plans: decided, 10% (her word, 2026-12-01).** Built after the Pass 144 commit, as its own change (`lib/minutesPlan.js`), see "The minutes plan's leeway" above. **The 117-against-126-day jitter and the first-load cost** (Pass 143's) were not looked at again: no new data.
 - **The plan as first drawn holds about a quarter of the real minutes** (above): relevant to Tier 13's finish forecast (Pass 147). Owner: Pass 147.
 - **The grid's learner is perfect.** No Partial passes, no missed days; the joint test covers one Partial pass and a break before a reschedule, not their effect on a whole plan.
 - **Hand checks are hers:** a fresh piece from an empty screen, a phone and Safari, and the join and Focus block wording on a real device. Not done by Pass 144.

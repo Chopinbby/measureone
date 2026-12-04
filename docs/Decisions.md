@@ -4847,7 +4847,10 @@ thrown away. Measured on the 48 plans with today's rule:
 | joins played | 4,412 | 4,243 | **7,971** |
 | halves thrown away at a move-up | 980 | 2,037 | **301** |
 
-My scratch copy of today's rule reproduces the grid above exactly (0.374, 0.908, 0.733, 22), so the three columns compare like with like.
+My scratch copy of today's rule reproduces the grid above exactly (0.374, 0.908, 0.733, 22), so the three columns compare like with like. **Her answer on "soon" (2026-12-03): "soon can also mean the same day, but as a general rule, try to put it in a
+different spot in the list than immediately after or before its other half join."** So the brought-forward turn may land the same day, placed in the day's list
+apart from the join that gave the half (not right before or after it). Not re-measured: the figures above used tomorrow to the day after; the building pass measures
+her rule as stated.
 
 **What her version costs:**
 - About 5.5% more practice time (8% on 45-day plans).

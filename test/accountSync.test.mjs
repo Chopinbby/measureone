@@ -3389,6 +3389,18 @@ describe("settling a held piece, one question at a time (Pass 121)", () => {
     assert.equal(ask(Date.parse("2026-10-03T12:00:00Z"), Date.parse("2026-10-05T12:00:00Z")), "Date added: Oct 3 on this device, Oct 5 on your other device.");
   });
 
+  test("[Pass 144] two devices that disagree about the review plan are asked in the Settings panel's words, not the raw field name", () => {
+    const ask = (local, remote) =>
+      buildSettleQuestions({ plan: { status: "conflicts", conflicts: [{ part: "reviewModel", kind: "field", field: "reviewModel", local, remote }] }, year: 2026 })[0];
+    // A piece on the earlier plan has the field absent (a load never adds it), or null.
+    assert.equal(ask(2, undefined).text, "Review plan: the updated plan on this device, the earlier plan on your other device.");
+    assert.equal(ask(null, 2).text, "Review plan: the earlier plan on this device, the updated plan on your other device.");
+    assert.equal(ask(2, null).title, "Review plan");
+    assert.equal(ask(2, null).kept.local, "this device's review plan");
+    // A value nobody writes still produces a question that says something.
+    assert.match(ask(2, 3).text, /^Review plan: the updated plan on this device, 3 on your other device\.$/);
+  });
+
   test("a list of three things that follow the date reads as a list; two values that read alike are said to differ in detail", () => {
     const q = buildSettleQuestions({
       plan: {

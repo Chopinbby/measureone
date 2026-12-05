@@ -38,7 +38,8 @@ export function defaultPiece() {
     // Settings' "Update this piece's review plan" button, never by this
     // wizard or a load (validateAndMigratePiece leaves a missing key missing:
     // filling it in on every piece would change every piece's fingerprint and
-    // re-upload them all). Pass 144 decides what new pieces get.
+    // re-upload them all). Pass 144 left new pieces on the earlier plan (2026-11-23, the
+    // owner's word): giving them the updated plan is this one value (2), only when she says so.
     reviewModel: null,
     totalMeasures,
     measureDifficulty: Array(totalMeasures).fill(1),

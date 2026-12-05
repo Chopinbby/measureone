@@ -522,7 +522,7 @@ chunking, scheduling, and confidence are actually computed, see
 
 - **A minutes plan on review model 2 is PLAYED FORWARD, never a formula, and the count never reads the clock or the piece's progress (Pass 143).**
   `lib/minutesPlan.js` runs a simulated learner (every task done, every attempt a Full pass, constant tempo) through the real timeline, ladder
-  and due list and searches for the shortest plan whose average practice day, until every chunk is in Holding, is within the minutes per day;
+  and due list and searches for the shortest plan whose average practice day, until every chunk is in Holding, is within the minutes per day plus 10% (`MINUTES_PLAN_LEEWAY`, her word 2026-12-01);
   the length is capped at 183 days (the owner's six months) and Settings alerts when it cannot fit. **It is a pure function of the piece's
   structure** (`planStructureOf`: a whitelist, so a field not on it cannot move a length): `daysToLearn` is re-derived on every load, so a value
   that read today's date, the start date, the logged practice or a reschedule marker would move every time the app opened (a test stubs the
@@ -530,7 +530,9 @@ chunking, scheduling, and confidence are actually computed, see
   and `logFullPass` in this file); the drift test compares the last two. **The lengths follow the schedule's price** (`effort * EFFORT_TO_MIN`,
   `runThroughPrice`), nothing else: Pass 145 is display only and does not lower them. Fitting is jittery in the plan's length near the shortest, so
   never promise "every longer plan fits" or "the shortest ever" (a test pins what is promised). Never throw into a load: it falls back to the
-  earlier rule. Seeded report and measurements: [`Algorithms.md`](docs/Algorithms.md#minutes-plans-on-review-model-2-pass-143).
+  earlier rule. **A change that moves these lengths re-flows every such piece already in progress from day 1** (days practised as planned can
+  read "behind" until a Reschedule; found 2026-12-04, logged open, owner the join pass): say so in the hand-off of any pass that moves them.
+  Seeded report and measurements: [`Algorithms.md`](docs/Algorithms.md#minutes-plans-on-review-model-2-pass-143).
 
 ## Revival
 
@@ -1826,11 +1828,17 @@ silently.
   practice days from the day after the last chunk is introduced (`runThroughMinutes` on a learning day, never owed), the final day's run-through priced instead of billing
   the daily budget, an optional "Typical run time at target tempo" piece field (`typicalRunSeconds`, in the wizard and Settings, settled by the most recent change), a price
   (median of two or more timed run-throughs, else the field scaled by tempo, else a guess of 8 minutes per 100 measures), and an optional "How did that feel?" number from 1 to 10
-  with the previous run-through's number beside it (read by nothing). **Measured: about 2.5 minutes per practice day, 6% to 23% of a plan's time by plan length.** Built 2026-11-22,
+  with the previous run-through's number beside it (read by nothing). **Measured: about 2.5 minutes per practice day, 6% to 23% of a plan's time by plan length (of the plan as first drawn; 1.6% to 3.3% of the time a learner really spends, Pass 144).** Built 2026-11-22,
   **merged 2026-11-22 (PR #110, merge commit `b4bfd30`)**. [`Algorithms.md`](docs/Algorithms.md#review-model-v2-planned), [`Decisions.md`](docs/Decisions.md#review-model-pass-142-build-2026-11-22)
 - **Pass 143** — the day count of a plan set by minutes per day, for a piece on the new review plan: the plan is played forward with a simulated learner (`lib/minutesPlan.js`, through the
   real timeline, ladder and due list) and the shortest length whose average practice day, until every chunk is learned, fits the minutes per day is used; capped at six months (183 days, the
   owner's limit) with a plain alert in Settings. **Measured, against the card's assumption: the earlier rule was too SHORT, not too long** (the same length at 30 and 60 minutes a day, a plan
-  far over its budget), so lengths are now longer (100 measures at 30 minutes a day does not fit in six months), and **the second half of a minutes plan is not light** (1.05 to 1.20 times the
+  far over its budget), so lengths are now longer (100 measures at 30 minutes a day did not fit in six months; with the 10% leeway she added on 2026-12-01 it fits at 182 days), and **the second half of a minutes plan is not light** (1.05 to 1.20 times the
   first). The lengths follow the schedule's price only: Pass 145 (display only) does not lower them. A piece on today's plan is unchanged (44, 75 and 152 days, recorded). Built 2026-11-22,
-  not yet merged. [`Algorithms.md`](docs/Algorithms.md#minutes-plans-on-review-model-2-pass-143), [`Decisions.md`](docs/Decisions.md#review-model-pass-143-build-2026-11-22)
+  **merged 2026-11-23 (PR #111, merge commit `c48f358`)**. [`Algorithms.md`](docs/Algorithms.md#minutes-plans-on-review-model-2-pass-143), [`Decisions.md`](docs/Decisions.md#review-model-pass-143-build-2026-11-22)
+- **Pass 144** — the overhaul checked as one thing, no new rule: the 48-plan grid re-run on the real code with joins and run-throughs in (evenness 0.374 against today's 0.466; Holding 0.908
+  against 0.511, worst plan 0.733; **below today's on Holding for every 75-day plan, 0.82 against 0.92, because of the join rule; on 2026-12-03 she chose her own version (a chunk left with half a pass gets the join on its other side soon, measured 0.98 in Holding at about 5% more practice time), to be built in its own pass after this one**), a committed test of an
+  18-plan recorded subset and of ONE piece taken through every step (`test/review-model-whole.test.mjs`), the screens' wording that still described the old rules (Settings' Review plan panel; the ladder
+  editor's six boxes that do nothing on the updated plan, hidden for such a piece on her word 2026-12-01), and the account Review's words for the switch. **New pieces stay on the earlier plan (her word, 2026-11-23):**
+  flipping it is one line in `Wizard.jsx`, and hers to say after she has used the updated plan on a real piece. Corrected: Pass 142's run-through cost was a share of the plan as first drawn (1.6% to 3.3% of
+  real time). 2,166 tests, 13 deliberate breakages, all caught in the end (two slipped past the new file at first, both holes in the new test and both closed: a join moving its chunk up, found by Quincy's review, and a merge dropping a window). Built 2026-11-23, not yet merged. [`Decisions.md`](docs/Decisions.md#review-model-pass-144-build-2026-11-23)

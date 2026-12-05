@@ -1391,6 +1391,8 @@ and a Difficult chunk gets "a Focus block" (the chunk with the edges of its neig
 counts as half a pass for each of its two chunks and never moves a chunk up by itself; a join that wasn't a Full pass changes nothing
 (the chunk just comes back as itself). A Focus block counts as the chunk's own turn and as half a pass for each neighbour. Piece Map's
 chunk detail says what the next review will be ("Next review: a join, mm. 23 to 26"), and no longer lists joins under "Related chunks".
-What you logged on those tasks before the switch is kept. More of the updated plan arrives in later passes. A new piece starts on the
-earlier plan until a later pass decides otherwise (Pass 144). Design:
+What you logged on those tasks before the switch is kept. The Review plan panel lists what the updated plan does (Pass 144 rewrote it: passes by difficulty and plan length, a
+window for each review, joins and Focus blocks as part of a chunk's own reviews, the next-day review, a run-through every few practice days). On the updated plan, Settings'
+ladder editor does not show the four gap boxes and the two pass-count boxes (nothing reads them for that piece; they come back, with the values she had set, if the piece is switched back to the earlier plan). A new piece starts on the
+earlier plan (Pass 144 left it so, on the owner's word, until she has used the updated plan on a real piece). Design:
 [Algorithms.md](Algorithms.md#review-model-v2-planned); decisions: [Decisions.md](Decisions.md#review-model-pass-138-build-2026-11-16) and [Decisions.md](Decisions.md#review-model-pass-141-build-2026-11-21).

@@ -54,7 +54,6 @@ export function LadderConfigEditor({ draft, set }) {
 
   const stageName = { stabilizing: "Stabilizing", settling: "Settling" };
   const holdingMax = config.overrides && config.overrides.holdingMaxDays;
-  const graduateLabel = newPlan ? "Passes to graduate (Review and Focus block cards)" : "Passes to graduate";
 
   return (
     <div>
@@ -102,9 +101,10 @@ export function LadderConfigEditor({ draft, set }) {
           </div>
           <p className="wizard-hint">
             When a chunk comes back is worked out from your plan's length, as a window: it can be reviewed from its
-            earliest day, and the app puts it on the lightest day inside that window. Review and Focus block cards (the
-            ones that join two chunks) still use the "Review every (days)", "Passes to graduate" and interval numbers
-            below, until they are reworked.
+            earliest day, and the app puts it on the lightest day inside that window. Joins and Focus blocks are part
+            of a chunk's own reviews on this plan, so the "Review every (days)", "Passes to graduate" and interval
+            boxes would change nothing for this piece, and they are hidden here. They come back, with what you had
+            set, if you switch this piece back to the earlier review plan.
           </p>
         </>
       )}
@@ -119,18 +119,22 @@ export function LadderConfigEditor({ draft, set }) {
       <SubHeading>Stabilizing</SubHeading>
       <p className="wizard-hint">The first stage after a chunk is introduced: frequent, short-interval review.</p>
       <div className="field-row">
-        <label className="field">
-          <span>{newPlan ? "Review every (days) (Review and Focus block cards)" : "Review every (days)"}</span>
-          <NumberInput value={config.stabilizing.intervalDays} min={1} onCommit={(n) => updateStage("stabilizing", { intervalDays: n })} />
-        </label>
-        <label className="field">
-          <span>{graduateLabel}</span>
-          <NumberInput
-            value={config.stabilizing.graduationPasses}
-            min={1}
-            onCommit={(n) => updateStage("stabilizing", { graduationPasses: n })}
-          />
-        </label>
+        {!newPlan && (
+          <>
+            <label className="field">
+              <span>Review every (days)</span>
+              <NumberInput value={config.stabilizing.intervalDays} min={1} onCommit={(n) => updateStage("stabilizing", { intervalDays: n })} />
+            </label>
+            <label className="field">
+              <span>Passes to graduate</span>
+              <NumberInput
+                value={config.stabilizing.graduationPasses}
+                min={1}
+                onCommit={(n) => updateStage("stabilizing", { graduationPasses: n })}
+              />
+            </label>
+          </>
+        )}
         <label className="field">
           <span>Tempo floor (fraction of target)</span>
           {config.stabilizing.tempoFloorFraction == null ? (
@@ -158,18 +162,22 @@ export function LadderConfigEditor({ draft, set }) {
       <SubHeading>Settling</SubHeading>
       <p className="wizard-hint">The middle stage: longer intervals, and a real tempo floor kicks in.</p>
       <div className="field-row">
-        <label className="field">
-          <span>{newPlan ? "Review every (days) (Review and Focus block cards)" : "Review every (days)"}</span>
-          <NumberInput value={config.settling.intervalDays} min={1} onCommit={(n) => updateStage("settling", { intervalDays: n })} />
-        </label>
-        <label className="field">
-          <span>{graduateLabel}</span>
-          <NumberInput
-            value={config.settling.graduationPasses}
-            min={1}
-            onCommit={(n) => updateStage("settling", { graduationPasses: n })}
-          />
-        </label>
+        {!newPlan && (
+          <>
+            <label className="field">
+              <span>Review every (days)</span>
+              <NumberInput value={config.settling.intervalDays} min={1} onCommit={(n) => updateStage("settling", { intervalDays: n })} />
+            </label>
+            <label className="field">
+              <span>Passes to graduate</span>
+              <NumberInput
+                value={config.settling.graduationPasses}
+                min={1}
+                onCommit={(n) => updateStage("settling", { graduationPasses: n })}
+              />
+            </label>
+          </>
+        )}
         <label className="field">
           <span>Tempo floor (fraction of target)</span>
           <NumberInput
@@ -188,22 +196,26 @@ export function LadderConfigEditor({ draft, set }) {
         otherwise.
       </p>
       <div className="field-row">
-        <label className="field">
-          <span>{newPlan ? "Starting interval (days) (Review and Focus block cards)" : "Starting interval (days)"}</span>
-          <NumberInput
-            value={config.holding.startIntervalDays}
-            min={1}
-            onCommit={(n) => updateStage("holding", { startIntervalDays: n })}
-          />
-        </label>
-        <label className="field">
-          <span>{newPlan ? "Maximum interval (days) (Review and Focus block cards)" : "Maximum interval (days)"}</span>
-          <NumberInput
-            value={config.holding.maxIntervalDays}
-            min={1}
-            onCommit={(n) => updateStage("holding", { maxIntervalDays: n })}
-          />
-        </label>
+        {!newPlan && (
+          <>
+            <label className="field">
+              <span>Starting interval (days)</span>
+              <NumberInput
+                value={config.holding.startIntervalDays}
+                min={1}
+                onCommit={(n) => updateStage("holding", { startIntervalDays: n })}
+              />
+            </label>
+            <label className="field">
+              <span>Maximum interval (days)</span>
+              <NumberInput
+                value={config.holding.maxIntervalDays}
+                min={1}
+                onCommit={(n) => updateStage("holding", { maxIntervalDays: n })}
+              />
+            </label>
+          </>
+        )}
         {newPlan && (
           <label className="field">
             <span>Maximum interval on the new plan (days)</span>
@@ -228,7 +240,7 @@ export function LadderConfigEditor({ draft, set }) {
       {newPlan && (
         <p className="wizard-hint">
           This is the longest a chunk's own review may wait in Holding, and its window never reaches past it. The
-          maximum interval above is now used only by Review and Focus block cards.
+          earlier plan's maximum interval is hidden for this piece.
         </p>
       )}
     </div>

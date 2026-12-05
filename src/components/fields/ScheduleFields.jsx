@@ -44,7 +44,7 @@ export function ScheduleFields({ draft, set, isRevival = false }) {
   // length from playing the plan forward (lib/minutesPlan.js), not from the rule below,
   // which assumes two reviews of each chunk. Remembered per structure, so re-reading it
   // on every edit of an unrelated field costs nothing. null for every other piece (the
-  // wizard's draft is on today's plan until Pass 144 decides), and null if it could not
+  // wizard's draft is on today's plan, Pass 144), and null if it could not
   // be worked out, which falls back to the earlier rule.
   const modelTwoPlan = useMemo(() => {
     if (draft.scheduleMode !== "minutes" || !isReviewModelV2(draft)) return null;

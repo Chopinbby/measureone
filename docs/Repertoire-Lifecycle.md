@@ -1374,7 +1374,7 @@ one check.
 
 ### Review model v2 (planned)
 
-**Status: decided 2026-11-16. Pass 138 has built the switch, the next-day touch, the timer alert and the "in a row" wording; Pass 139 the pass table, strong passes, half credit and the per-piece override; Pass 140 the review windows, placement on the lightest day, the protected third, the slip and worst-first order; Pass 141 transitions and combos as forms; Pass 142 early whole-piece run-throughs (practice, not reviews: the owner took the credit out on 2026-11-22).** The rules are written once, in
+**Status: decided 2026-11-16. Pass 138 has built the switch, the next-day touch, the timer alert and the "in a row" wording; Pass 139 the pass table, strong passes, half credit and the per-piece override; Pass 140 the review windows, placement on the lightest day, the protected third, the slip and worst-first order; Pass 141 transitions and combos as forms; Pass 142 early whole-piece run-throughs (practice, not reviews: the owner took the credit out on 2026-11-22); Pass 143 the day count of a plan set by minutes per day; Pass 144 checked the whole model and left new pieces on the earlier plan ([Decisions.md](Decisions.md#review-model-pass-144-build-2026-11-23)).** The rules are written once, in
 [Algorithms.md](Algorithms.md#review-model-v2-planned); the reasons, what was rejected and the
 simulation behind them are in
 [Decisions.md](Decisions.md#review-model-overhaul-decided-2026-11-16). This section says where

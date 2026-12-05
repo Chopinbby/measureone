@@ -4233,7 +4233,7 @@ full pass and only the neighbour half. See the open questions below.
   Pass 136's card applied it to the gap.
 - *Whether the protected third, the slip of up to 2 extra intervals and the plan's own average
   as the fill target hold up in the real placement.* The simulation modelled none of the three
-  (above). Pass 140 measures the real placement; Pass 144 re-runs the 48-scenario grid.
+  (above). Pass 140 measures the real placement; Pass 144 re-ran the 48-scenario grid ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
 
 ### Review model, Pass 138 build (2026-11-16)
 
@@ -4272,7 +4272,7 @@ answer the four questions one by one, so any of them can be reversed):
   `lib/scheduling.js`), so a chunk planned at 3 minutes alerts at 5. The floor is on the alert only: `plannedMinutesFor` keeps
   the plan's own price, because the card shows that number as it is. The alert is on Daily Practice cards only, not in Interleaved mode (one timer for the whole rotation, whose point is short
   turns). The "mark the exact spot" half and the "Add a focus spot" button show only where focus spots are on for the piece.
-- **The review plan panel is on the Settings landing page** and shows for every piece until Pass 144 decides the default.
+- **The review plan panel is on the Settings landing page** and shows for every piece. **Pass 144 (2026-11-23) left it there and left new pieces on the earlier plan** ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
 
 **Open, found while building** (none blocks a later pass; each has the owner listed):
 - *The touch counts as an ordinary pass in today's ladder.* It advances `consecutivePasses` like any Full pass and cannot move a chunk
@@ -4284,7 +4284,7 @@ answer the four questions one by one, so any of them can be reversed):
   rebuilds placement.
 - *Account Review words the switch from the raw field name* ("Review model", with the values "2" and "not set") if two devices disagree
   about it, because `accountSync.js`'s field list has no entry for it and that file was outside this pass's list. **Owner: Pass 144**
-  (which decides the default and checks the whole model), or any earlier pass that touches that list.
+  (which decides the default and checks the whole model), or any earlier pass that touches that list. **Closed in Pass 144:** `FIELD_INFO` has an entry, so the question reads "Review plan: the updated plan on this device, the earlier plan on your other device" ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
 - *A non-latest session undone leaves `tier1Done` as it was* (the existing fallback removes only the record), so a touch whose
   session is undone that way still reads as touched. Same limit as every other ladder field.
 - *The alert inherits the plan's own estimate* (`EFFORT_TO_MIN`, hand-picked: Research.md), so it is only as good as the planned time.
@@ -4439,7 +4439,7 @@ within 10% or 25% of the lightest day) all landed within 0.401 to 0.412, so the 
   stop being tasks, re-run the measurement (`test/review-windows.test.mjs`): the 0.41 here will move.
 - **Pass 142/143** (143 built 2026-11-22, and it measured the opposite for minutes plans: see [Pass 143 build](#review-model-pass-143-build-2026-11-22)): the "second half is light" structure is still there (variation by plan length rises from 0.36 at 30 days to 0.47 at 120); nothing here spreads
   introductions later.
-- **Pass 144**: re-run the 48-plan grid with joins and run-throughs; the harness is `test/review-sim-helper.mjs` and takes minutes of work to extend.
+- **Pass 144**: re-run the 48-plan grid with joins and run-throughs; the harness is `test/review-sim-helper.mjs` and takes minutes of work to extend. **Done in Pass 144** ([Pass 144 build](#review-model-pass-144-build-2026-11-23)): evenness 0.374, Holding 0.908 (worst plan 0.733).
 - **Pass 149** ("ran long last time") goes between the tempo gap and the stage in `compareReviewPriority`.
 
 **Open, found while building** (none blocks a later pass):
@@ -4452,11 +4452,11 @@ within 10% or 25% of the lightest day) all landed within 0.401 to 0.412, so the 
   to merge "available" items whose chunk the reschedule left out.
 - **A review's placement can move between days as the other days change** (above). The ladder never reads where a review was placed, only the logged outcome, so
   nothing is lost; the card the learner sees is today's.
-- **Holding is below 90% on 5 of the 48 plans, all of them 75 days long** (84% to 88%: a 60-measure and a 200-measure plan of mostly easy chunks, and 60, 200 and 400 measures of mostly hard ones); today's rules are below 100% on 35 of the 48. A plan of 61 to 90 days reads the 3, 4, 4 / 3, 4, 5 rows of the pass table and a window of 3 to 12 days, and chunks introduced late in the first half run out of days.
+- **Holding is below 90% on 5 of the 48 plans, all of them 75 days long** (84% to 88%: a 60-measure and a 200-measure plan of mostly easy chunks, and 60, 200 and 400 measures of mostly hard ones); today's rules are below 100% on 35 of the 48. A plan of 61 to 90 days reads the 3, 4, 4 / 3, 4, 5 rows of the pass table and a window of 3 to 12 days, and chunks introduced late in the first half run out of days. **Re-measured in Pass 144, after joins stopped being tasks: 22 of 48 plans are below 90% (all on 45 and 75 day plans), 7 below 80%, and the cause is the join rule** ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
 - **The protected third as built costs about 0.03 of evenness** (0.407 with it, 0.380 without, on the literal rule). It follows the owner's rule; whether it is worth
   that is hers. **Her word, 2026-11-20: keep it for now, and REVISIT it.** Owner: the Pass 144 re-run of the 48-plan grid (with joins and run-throughs in), or
   sooner if she asks; the comparison to make is the same grid with the third held back and not, and the lever is the `Math.max(target / 3, ...)` term in
-  `placeWindowedReviews`.
+  `placeWindowedReviews`. **Done in Pass 144: the cost is now 0.011 of evenness (0.372 with it, 0.361 without) and 0.006 of Holding; kept as it is** ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
 - **Tolerance is a tuning number with no study behind it** (Research.md). It was chosen from five values on the one grid. **Kept as shipped on her word, 2026-11-20.**
 - **A device on the previous version** (a tab or phone left open) logs a chunk of a piece on model 2 with its own single date: its handler copies the old entry,
   so a stale `dueByDate` stays beside the new `nextDueDate`. `effectiveDueByDate` ignores one that is not later than `nextDueDate`, but one that is would read as a
@@ -4551,7 +4551,7 @@ re-measured here). The two-device loss of a half pass and the proposed "join" wo
   function-level reversal is tested and the handler's code was read, but a click on it was never seen. If that is ever fixed, the handler already reverses both chunks.
 - **Wording is proposed:** "Today's review is a join: play mm. 23 to 26, where this chunk meets its neighbour. A Full pass counts as half a pass for each of the two chunks.",
   the Focus block sentence, and Piece Map's "Next review: a join, mm. ...". She has not seen it on a real device.
-- **Pass 144** re-runs the grid with run-throughs; the harness is ready to take a variant for the join credit.
+- **Pass 144** re-runs the grid with run-throughs; the harness is ready to take a variant for the join credit. **Done in Pass 144:** a visiting chunk given an ordinary session on a join (the neighbour still half) reaches Holding 0.979 against 0.908 ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
 
 **Checks:** 2,075 tests pass (29 new in `test/review-forms.test.mjs`, 3 existing ones changed as listed above); the merge simulations stay green at seeds 1 to 3,000 and 1 to 3,000
 (`SIM_RUNS=3000`, 229 tests, piece and technique). **Seven deliberate breakages, each caught by a named test** (a join that can promote, a join that gives its neighbour nothing,
@@ -4610,7 +4610,8 @@ and 20 to 21 by plan length. **Time added: about 2.5 minutes per practice day on
 practice days all the way to the end. The price is the guess; a real run time will change it. **This is the cost of taking the credit out**: the design's argument that a
 clean run-through would reduce the review load (the Holding maintenance estimate of about 10 minutes a day at a third of the app's price, 29 at full price, for a 200-measure piece)
 no longer applies, and the run-throughs only add. **Owner: Pass 144's whole-model check**, which should also look at whether every 3 practice days is the right rhythm now
-that a run-through gives nothing back (`RUN_THROUGH_EVERY_PRACTICE_DAYS`, a guess, Research.md); a longer rhythm is a one-line change.
+that a run-through gives nothing back (`RUN_THROUGH_EVERY_PRACTICE_DAYS`, a guess, Research.md); a longer rhythm is a one-line change. **Pass 144 corrected the percentages above and kept 3:**
+the 6% to 23% is a share of the plan as first drawn; against what a learner really spends it is 1.6% to 3.3% ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
 
 **Open, found while building** (none blocks a later pass):
 - **FIXED after review (Quincy Jones, 2026-11-22), on the owner's word: `WeekView`, `TimelineTab` and `OverviewTab` day cards showed a run-through's minutes with no line for it**
@@ -4659,7 +4660,7 @@ figure is left for Pass 144. The new file `src/lib/minutesPlan.js` was accepted 
   byte-identical, so the floor exists once. **Two files outside the card's Touches list changed by one import line each**
   (`storage.js`, `pieceMerge.js`: they call the new function); a test fails if either calls the old one directly.
 - **The learner is perfect and the tempo is constant** (no strong passes): the SHORTEST plan. Stated in the code and the docs.
-- **Strict average, no leeway.** The three seeded pieces (of nine) that did not fit were 2% to 44% over; a 10% leeway (the band the scheduler uses for
+- **Strict average, no leeway.** *(Changed 2026-12-01: she chose a 10% leeway; see "Review model, Pass 144 build", "The minutes plan's leeway".)* The three seeded pieces (of nine) that did not fit were 2% to 44% over; a 10% leeway (the band the scheduler uses for
   a minutes plan) would turn the nearest into fits (100 measures at 30 minutes a day averaged 33 at six months). Hers to decide; see below.
 - **The cost:** 0.1 to 1.3 seconds the first time a model-2 minutes piece loads (60 to 400 measures), remembered per structure after. The pass's
   review timed it again on a busy machine: 0.3 to 0.6 seconds at 48 to 100 measures and about 1 to 2 seconds at 400, once per structure and again
@@ -4674,7 +4675,7 @@ figure is left for Pass 144. The new file `src/lib/minutesPlan.js` was accepted 
   the card's Touches, on the review's request; the logic is in `lib/` so six tests could pin it (the length after a switch equals what a reload
   gives, both ways; the reschedule floor holds across a switch; the failing-simulation fallback; the handler must use the function), each
   caught by a deliberate breakage.
-- **The days-mode "At least N min/day needed" figure still counts joins and is introduction only** (Pass 144). Real plans cost 2 to 4 times it.
+- **The days-mode "At least N min/day needed" figure still counts joins and is introduction only** (Pass 144). Real plans cost 2 to 4 times it. **Measured in Pass 144 and left: dropping the joins would move it further from the real load, not closer** ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
 - **A longer typical run time shortens the plan** (60 measures at 60 minutes: 126 days, 105 with a 10-minute run, 80 with 30): the real
   placement fills toward the plan's average load, so heavier days bring reviews earlier. Real behavior of the placement, but odd to read.
 - **Fitting is jittery in the plan's length near the shortest** (a length can fit where the next one does not), so a length is "one that
@@ -4697,6 +4698,191 @@ figure is left for Pass 144. The new file `src/lib/minutesPlan.js` was accepted 
   together with the strict-or-10%-leeway question. **For her: 100 measures at 30 minutes a day now reads "will not fit in 6 months" (the earlier
   rule said 75 days), and 100 measures at 45 reads about 110 days.** Not seen in a browser by the review: Settings (changing minutes per day,
   the 6-month banner) and the reload-after-reschedule floor.
+
+### Review model, Pass 144 build (2026-11-23)
+
+**Built:** the whole-model check of Passes 138 to 143. It adds no rule. (1) The 48-plan grid re-run on the real code with joins and run-throughs in, and three
+variants measured (below). (2) A committed test, `test/review-model-whole.test.mjs`: an 18-plan recorded subset, and ONE piece taken through every step a person
+would meet (introductions, the next-day touch, windows, joins and Focus blocks, an early run-through, a flagged chunk, a Partial pass, an Undo, a reschedule twice
+after a break, a reload and a merge with a second device's copy). (3) A sweep of the screens' wording. (4) The account Review's words for the review plan
+switch. (5) Her decision on the default. `test/review-sim-helper.mjs` gained `runThroughMinutes` on each row of `runPlan` and `measureRun(..., { withRunThroughs: true })`;
+the default reads as it always did, so every number recorded before this pass stands.
+
+**Decided (her word, 2026-11-23: "Go ahead" to my four recommendations):**
+- **New pieces stay on the earlier plan.** `Wizard.jsx`'s `defaultPiece()` still writes `reviewModel: null`. The reasons I gave her: open sign-up is live, so a flip
+  changes the first plan every new person gets; she has not yet used the updated plan on a real piece or seen the join and Focus block wording on a real device; and
+  the Holding shortfall below is open. **Flipping it later is one line there** (`reviewModel: 2`): the wizard's minutes-per-day length already follows
+  `isReviewModelV2(draft)` (Pass 143). Hers to say, after her hand checks.
+- **"Update this piece's review plan" stays where it is** (Settings landing page, every piece), with its wording refreshed (below). No note on a piece's Overview.
+- **The account Review's words for the switch were fixed** (below): a labels table only.
+- **The days-mode "min/day needed" figure is measured and NOT changed** (below): the number goes back to her first.
+
+**The grid, re-measured on the real code.** 48 plans: 60, 100, 200 and 400 measures; mostly easy, balanced and mostly hard; 30, 45, 75 and 120 days; 7 practice days a
+week; a learner who does every task the plan lists and logs each as a Full pass (a perfect learner: a real one logs Partial passes and misses days). Evenness is the
+spread of the daily minutes over their mean (lower is more even); Holding is the share of chunks in Holding on the last day. The 18-plan subset kept as a test is
+100 and 400 measures at 30, 75 and 120 days, with loose bands; the 48-plan run in `test/review-windows.test.mjs` is unchanged.
+
+| All 48 plans | Today's plan | The updated plan |
+|---|---|---|
+| Evenness of the daily load (tasks only) | 0.466 | 0.374 |
+| Same, early run-throughs counted | not applicable | 0.372 |
+| Busiest week against the average week | 1.58 | 1.47 |
+| Chunks in Holding on the last day (average, worst plan) | 0.511, 0.00 | 0.908, 0.733 |
+| Hours a plan asks for (average) | 265 | 117 (120 with run-throughs): 0.44 of today's |
+
+| By plan length | Evenness today | Evenness updated (run-throughs in) | Holding today | Holding updated |
+|---|---|---|---|---|
+| 30 days | 0.43 | 0.29 | 0.00 | 1.00 |
+| 45 days | 0.43 | 0.33 | 0.12 | 0.83 |
+| 75 days | 0.48 | 0.39 | 0.92 | 0.82 |
+| 120 days | 0.53 | 0.48 | 1.00 | 0.98 |
+
+- **Where the updated plan does worse than today's.** Evenness in 2 of 48 plans (100 and 400 measures, mostly hard, 120 days: 0.57 against 0.52, and 0.38 against
+  0.36). **Holding in 18 of 48:** every one of the twelve 75-day plans (0.73 to 0.88 against 0.89 to 1.00) and six 120-day plans by 1 to 7 points. Today's plan does
+  not reach Holding at all on a 30-day plan and on 12% of a 45-day one, which is what the updated plan fixes.
+- **Two numbers recorded earlier no longer hold.** Pass 136's "every chunk in Holding in all 48 plans", and Pass 140's "below 90% on 5 of the 48 plans". Now 22 of 48
+  are below 90% (10 on 45-day plans and 12 on 75-day plans) and 7 are below 80% (all mostly hard pieces on 45 or 75 days). This is what Pass 141 recorded as 0.98 to 0.90
+  when joins stopped being tasks; the 45-day plans were not named then.
+- **The cause is the join rule (hers).** A join counts half a pass for each of its two chunks and is never the visiting chunk's own turn (2026-11-21). Measured with
+  that ONE rule changed in a scratch copy, the visiting chunk's join counted as an ordinary session and the neighbour still given half: Holding 0.979 (worst plan 0.80,
+  two plans below 90%, 75-day plans 0.93), evenness 0.366, hours the same (0.44 of today's). So the shortfall is that rule and nothing else. **Not changed: her rule, her call.**
+- **The protected third, re-measured with joins and run-throughs in.** Held back: evenness 0.372 to 0.361, Holding 0.908 to 0.914, plans below 90% 22 to 19. Pass 140
+  measured about 0.03 with joins still tasks; most of that left with them. Kept as shipped (her word, 2026-11-20: keep it for now); it is now a 0.011 question.
+- **The run-through rhythm** (every 2, 3, 5 or 7 practice days): evenness with run-throughs in 0.367, 0.372, 0.374, 0.378; Holding 0.910, 0.908, 0.905, 0.900; the time
+  they take, as a share of the minutes a learner really spends, by plan length (30, 45, 75, 120 days): every 2 days 2.1%, 3.0%, 3.9%, 4.8%; every 3 days (shipped) 1.6%, 2.0%, 2.6%,
+  3.3%; every 5 days 0.9%, 1.4%, 1.7%, 2.1%; every 7 days 0.6%, 0.9%, 1.3%, 1.5%. The rhythm barely moves evenness or Holding; it is a time price. **Kept at 3**
+  (`RUN_THROUGH_EVERY_PRACTICE_DAYS`, a one-line change either way).
+- **A correction to Pass 142's cost figure.** Pass 142 reported the run-throughs as 6% to 23% of a plan's time. That was a share of the plan's DESIGNED minutes, the
+  timeline as first drawn before anything is logged (200 measures, 45 days: 1,348 minutes, of which the run-throughs were 112). A learner who does every listed task
+  each day does about four times that (5,857 minutes), because each review's window opens from the learner's own logging, so the first drawing holds only part of the returns.
+  Against the minutes actually done, run-throughs are 1.6% to 3.3% by plan length (2.5% on average, at most 4.5% in the 18-plan subset). The "about 2.5 minutes per practice
+  day" figure stands. **Found while measuring, for whoever reads a plan's total (Tier 13, a finish forecast):** the plan as first drawn holds about a quarter of the
+  minutes a learner ends up doing on the updated plan (three plans measured; not measured on the earlier plan).
+- **"A light second half" is gone for plans set by days too.** On the 48 plans the second half averages 1.25 times the first (1.08 to 1.44; 1.31 at 30 and 45 days, 1.19
+  at 75 and 120), the same finding Pass 143 made for plans set by minutes. Pass 143 left "does the second half matter for a plan set by days" to this grid: it does
+  not, so spreading introductions later has no evidence behind it on either kind of plan. It stays unbuilt.
+- **The days-mode "At least N min/day needed" figure.** Pass 143 left it here because it counts joins as tasks. Measured on the 48 plans: the figure averages 90 minutes a day;
+  the updated plan really averages 125 (the figure is below it in 48 of 48 plans, at 0.67 of it) and today's plan 269 (0.31). **Dropping the joins, as proposed, takes the figure
+  to 34 (0.29 of the real number): further from the truth, not closer.** The figure only ever priced learning (it holds no reviews), so it understates on either plan; counting
+  joins happens to cover some of the gap. It does not drive a days-mode plan (the plan uses its own average load), only what is displayed and `piece.minutesPerDay`.
+  **Not changed; hers:** leave it, or make it say what the plan really asks (a separate small pass).
+
+**The screens' wording, every sentence changed.**
+- Settings, Review plan panel. On the updated plan it said: "This piece uses the updated review plan. It adds a next-day review for Difficult chunks and for any chunk
+  whose first session wasn't a Full pass. More changes to reviews will come to the updated plan over time." It now says what the plan does: a chunk moves up after a number
+  of passes that depends on its difficulty and the length of the plan; a review can happen on any day inside a short window and the app puts it on a lighter day; joins and
+  Focus blocks come back as part of a chunk's own reviews, not as separate tasks; Difficult chunks, and any chunk whose first session wasn't a Full pass, get a next-day
+  review; once every chunk has been learned a whole-piece run-through is planned every few practice days. On the earlier plan the same list follows "This piece uses the
+  earlier review plan. The updated plan changes how reviews work."
+- Ladder editor (`LadderConfigEditor.jsx`) on a piece on the updated plan. Six labels said "(Review and Focus block cards)" ("Passes to graduate" twice, "Review every
+  (days)" twice, "Starting interval (days)", "Maximum interval (days)"); they were first marked "(earlier plan only)". A hint said these cards "still use" the boxes "until they
+  are reworked", and another said the maximum "is now used only by Review and Focus block cards". **Both were untrue from Pass 141 on:** a join or Focus block has no ladder, and
+  nothing reads the gap boxes or the two pass-count boxes for a chunk on the updated plan (`nextReviewDates` ignores the old gap when a window exists; `computeLadderAdvance` takes
+  the pass count from `ctx.passesNeeded`). **Then hidden, on her word (2026-12-01, "hide on updated plan pieces"):** on a piece on the updated plan the six boxes are not drawn at all
+  (`{!newPlan && ...}` in `LadderConfigEditor.jsx`); the values stay in `ladderConfig`, untouched, so they are there again, as she left them, if the piece is switched back to the earlier plan.
+  The two hints say so. The tempo floors, the pass-table boxes and "Maximum interval on the new plan" stay.
+- Nothing else in `src/components` or the strings in `src/lib` described the old rules. Searched: "4 passes", "four", "Review every", "every N days", "final day", "next-day",
+  "a join", "Focus block", "graduate". The Interleaved "graduate past Stabilizing" sentences are about stages and are true; the final-day panel's "No new material today. Play
+  through the whole piece..." is true on both plans. Comments are exempt and were not swept.
+
+**The account Review's words.** Two devices that disagree about the review plan used to be asked "Review model: 2 on this device, not set on your other device", because
+`FIELD_INFO` (`lib/accountSync.js`) had no entry for `reviewModel`. It now has one: "Review plan: the updated plan on this device, the earlier plan on your other device."
+This closes the Pass 138 open item that named Pass 144 as owner. A labels table only: nothing that is sent, compared or fingerprinted changed (the 341 account tests pass
+unchanged apart from the new one). **CLAUDE.md says a change to `lib/accountSync.js` should be tried on a preview first; this one has not been seen on a preview.**
+
+**The test file.** `test/review-model-whole.test.mjs`: the recorded 18-plan subset (evenness better than today's and within 0.42; run-throughs really in the load and
+at most 4% of the time on average; Holding better than today's overall, at least 0.95 on 30 and 120 day plans; a KNOWN SHORTFALL band for 75-day plans that fails when the
+plan improves, so the docs are updated with it) and one piece through everything, step by step. The story's pieces that are not in `lib/` are mirrors of App.jsx's handlers
+(`handleUnlogSession`, `handleSetFlag`, `handleLogRunThrough`), written line for line like `test/session-undo.test.mjs`'s: **if one of those handlers changes, change its
+mirror.** What it cannot see: anything in `components/`, and App.jsx's wiring of these functions.
+
+**Checks.** 2,166 tests pass (19 new: 18 in `test/review-model-whole.test.mjs`, 1 in `test/accountSync.test.mjs`; 1 skipped as before); `npm run build` succeeds. The merge simulations were NOT re-run wider
+(nothing in either engine changed; the account change is a label). Seen in a browser on a throwaway address (`http://[::1]:5173`, two seeded test pieces and a piece made by the real wizard, all removed again; her data
+and the addresses she uses were not touched): the Settings Review plan panel's new wording on both plans, the in-page "Update the review plan" question and the switch (stored `reviewModel` 2, the other piece unchanged),
+the six boxes in the ladder editor (first marked "(earlier plan only)", then hidden on 2026-12-01: see below), **a piece made by the real wizard starts on the earlier plan** (`reviewModel: null`), no console errors. **Seen again after the boxes were hidden (2026-12-01, a piece made by the real wizard on a throwaway address, `127.0.0.1:5173`; no real data):** on the earlier plan the Settings edit page shows all six boxes (Review every 4 and 7,
+Passes to graduate 4 and 4, Starting interval 14, Maximum interval 70: the defaults); after "Update this piece's review plan" it shows none of them and keeps the pass table, the two tempo floors and "Maximum interval on the new plan", with both hints reading as written;
+after "Switch back" the six boxes return; no console errors. **Not seen:**
+Safari or a phone, a real piece, the account Review question on screen (only its text, in a test), and the new wording at a narrow width.
+
+**Deliberate breakages (13, each re-broken in turn and put back, all caught in the end):** a join can move its chunk up (**MISSED by the new file at first**, and my first reading of why was wrong: I put it down to the half-pass cap being a second guard. Quincy's review (2026-11-26) re-broke it as `visitorCanPromote: null` in `formCreditPlan` and the new file still passed, while `test/review-forms.test.mjs` failed 3. The real cause: in the 30-day run no join ever landed on the count its chunk needed, so the check had nothing to see. Step 4 now primes one chunk half a pass short of moving up, on or after its due day, and checks that a Full-pass join leaves it where it is while the same pass on its own turn moves it up. Re-broken again both ways, `visitorCanPromote: null` and the `canPromote` line in `contextForForm` removed: the new file fails each time, "c9 moved up on a join"); a join gives its neighbour nothing;
+transitions are tasks again on the updated plan; Undo no longer takes a neighbour's credit back; a flag no longer pins the review to today; a window loses its latest day; the next-day touch is gone; a load writes `reviewModel` onto every piece; **a merge drops the window of a chunk both devices changed (MISSED at first:
+the story merged two different chunks, so the combining code never ran; a check on the same-chunk merge was added and now catches it)**; the "how did that feel?" number changes a run-through's price; a run-through every practice day; a join's half pass made a full pass for the visiting chunk (the join rule changed: caught on purpose, by the
+known-shortfall band and the join check); the account Review forgets the switch's words. Both re-breaks that "didn't fail" were holes in the test, as the project's rule says to treat them, and both were closed.
+
+**The minutes plan's leeway (her word, 2026-12-01: "have 10% leeway for minutes per day plans").** `fitsAt` in `lib/minutesPlan.js` now accepts a plan whose average practice day is at most the
+minutes per day times 1.1 (`MINUTES_PLAN_LEEWAY`); it was strictly the minutes per day. Measured on the real code, strict against 10%: 100 balanced measures at 45 minutes 107 days, 89;
+100 easy at 30 minutes 121, 104; 100 hard at 60 minutes 111, 100; 100 hard at 45 minutes did not fit, 164; 200 at 60 minutes did not fit, 179; 200 at 90 minutes 102, 94; **100 balanced at 30 minutes did not
+fit in six months and fits at 182 days**; 60 balanced measures stay 126 days at every budget (the ladder's own shortest length) and a loose budget is unchanged. Not changed: what is shown as the
+person's minutes per day, the six-month limit, the search, the cache, or a piece on the earlier plan or planned by days. A re-break (leeway 0, 20%, or the band not applied) fails 3, 1 and 3 of the 42
+tests in `test/minutes-plan.test.mjs`. **Effect on stored data:** `daysToLearn` of a minutes piece on the updated plan is re-derived at every load, so such a piece gets its new length the next time it loads
+(and uploads once, as any changed piece does). No real piece is known to be on it (new pieces start on the earlier plan, and Settings' "Update this piece's review plan" is the only
+way on), but that is not checked: since open sign-up anyone can press that button. *(Corrected 2026-12-04: this used to say "no such piece is real yet".)* **Found in Pass 144's review
+(2026-12-04): such a piece that is already in progress re-flows from day 1 when its length moves, and days practised as planned can read "behind" until a reschedule.** See the open item
+below and [`Algorithms.md`](Algorithms.md#minutes-plans-on-review-model-2-pass-143).
+
+**The join rule and the min/day figure, decided (2026-12-03).** *The min/day figure:* her word, "fix the m/day in a separate pass". It was started in its own
+session from `main` (branch `claude/xenodochial-wilson-08f939`) and is not built here. *The join rule:* her word, "I think i'd like my version". She had understood
+that after a join A to B, the join B to C comes up soon, so B's two halves make a whole pass (the first and last chunk getting a whole turn instead). **That was
+never built:** Pass 141 recorded "nothing supplies it; half passes bank". Her worry ("won't the chunk just indefinitely have a .5 useless credit?") is right in
+substance, and the code shows why. A chunk moves up only on its own turn, which adds a whole pass. The count goes back to 0 at a move-up (`passesAfter` in
+`computeLadderAdvance`), and a Partial pass resets it too. So an unpaired half helps only if a second half arrives before the chunk moves up; otherwise it is
+thrown away. Measured on the 48 plans with today's rule:
+- 980 halves were thrown away at a move-up, and 84 chunks ended their plan holding an unpaired half.
+- After a chunk got a half, its other half came next only about 40% of the time.
+- On 75-day plans, a chunk reached its count on a join 136 times in 9 plans, and each time waited a median 6 days for its next whole turn.
+
+*Her version, as measured in a scratch copy.* The choices below are mine and are to be confirmed when the version is built:
+- A chunk left with an unpaired half after a join or Focus block has its next turn brought forward, to a window from tomorrow to the day after.
+- That turn is the join on the chunk's other side, and on it the chunk may move up (two halves are a whole turn).
+- The first and last chunk, or a chunk whose neighbour on that side is not learned yet, play the chunk itself whole instead.
+- That join's neighbour gets half, so the chain goes on until it reaches a chunk in Holding or one not learned yet.
+- A chain join counts as the chunk's join in its usual order.
+
+| 48 plans | today's rule | one-line variant | **her version** |
+|---|---|---|---|
+| chunks in Holding at the end, mean | 0.908 | 0.979 | **0.983** |
+| worst plan | 0.733 | 0.800 | **0.840** |
+| plans below 90% | 22 | 2 | **1** |
+| 75-day plans | 0.822 | 0.926 | **0.983** |
+| evenness (lower is more even) | 0.374 | 0.367 | **0.427** |
+| busiest week against the average | 1.47 | 1.45 | **1.49** |
+| practice time against today's rule | 1.00 | 0.98 | **1.055** |
+| joins played | 4,412 | 4,243 | **7,971** |
+| halves thrown away at a move-up | 980 | 2,037 | **301** |
+
+My scratch copy of today's rule reproduces the grid above exactly (0.374, 0.908, 0.733, 22), so the three columns compare like with like. **Her answer on "soon" (2026-12-03): "soon can also mean the same day, but as a general rule, try to put it in a
+different spot in the list than immediately after or before its other half join."** So the brought-forward turn may land the same day, placed in the day's list
+apart from the join that gave the half (not right before or after it). Not re-measured: the figures above used tomorrow to the day after; the building pass measures
+her rule as stated.
+
+**What her version costs:**
+- About 5.5% more practice time (8% on 45-day plans).
+- Less even days: 0.427 against 0.374. That is still inside her Pass 140 stop rule (an average worse than 0.45 is bad) and more even than the earlier plan's 0.466. By plan length it is 0.460 at 75 days and 0.535 at 120.
+- About 80% more joins.
+- 30-day plans dip from 1.00 to 0.986.
+
+**To be built as its own pass after this one is merged.** It touches:
+- `lib/reviewForms.js` and the ladder context.
+- The session handlers in `App.jsx`, because a neighbour's dates now move.
+- Undo: `reversePartnerCredits` must put the neighbour's dates back.
+- The learner in `lib/minutesPlan.js` and `test/review-sim-helper.mjs`, so minutes plan lengths will change.
+- A piece already in progress whose minutes-plan length that change moves: it re-flows from day 1 and can read "behind" (the open item below, found 2026-12-04). Decide first whether this pass protects it.
+- The recorded tests.
+
+**Open, found while building** (none blocks a later pass):
+- **Holding on 45 and 75 day plans (the join rule): decided 2026-12-03, her version (the other half comes soon), to be built in its own pass after this one merges.** See "The join rule and the min/day figure, decided" above. Until then the test pins today's shortfall.
+- **The days-mode "min/day needed" figure** understates on either plan: decided 2026-12-03, fixed in its own pass (its own session), not here.
+- **The ladder editor's six boxes that do nothing on the updated plan: hidden (her word, 2026-12-01).** Closed. They come back on the earlier plan with the values she had.
+- **Strict average against 10% leeway for minutes plans: decided, 10% (her word, 2026-12-01).** Built after the Pass 144 commit, as its own change (`lib/minutesPlan.js`), see "The minutes plan's leeway" above. **The 117-against-126-day jitter and the first-load cost** (Pass 143's) were not looked at again: no new data.
+- **A minutes plan in progress re-flows when its length moves (found in Pass 144's review, 2026-12-04; not fixed).** A piece on the updated plan planned by minutes per day gets its
+  length re-derived at every load, and the whole plan is laid out again from day 1, so a change of the app that moves the length (the 10% leeway shortens it; Pass 143's merge
+  lengthened it) can make days practised exactly as planned read "behind": with a perfect learner, 2 to 28 days behind after 10 to 40 days of practice. Reschedule clears it (back to 0
+  in every case tried, the length unchanged) and nothing is lost. Only pieces on the updated plan and planned by minutes per day; none is known to be real. The length must stay a pure
+  function of the structure (Pass 143), so the fix is not "keep the stored length"; one possibility is an automatic reschedule at today when a load changes the length of a piece with
+  practice. Measurements: [`Algorithms.md`](Algorithms.md#minutes-plans-on-review-model-2-pass-143). Owner: the join pass, which will move every such length again.
+- **The plan as first drawn holds about a quarter of the real minutes** (above): relevant to Tier 13's finish forecast (Pass 147). Owner: Pass 147.
+- **The grid's learner is perfect.** No Partial passes, no missed days; the joint test covers one Partial pass and a break before a reschedule, not their effect on a whole plan.
+- **Hand checks are hers:** a fresh piece from an empty screen, a phone and Safari, and the join and Focus block wording on a real device. Not done by Pass 144.
 
 ## UX
 
@@ -11244,4 +11430,4 @@ oversight to silently fix; surface it instead.
      day: not light, 1.05 to 1.20 times the first half; not built** ([Pass 143 build](#review-model-pass-143-build-2026-11-22)).
   3. **The Holding maximum is read as applying to the window** (Pass 140's wording), not to the gap (Pass 136's card). **Settled: built that way in Pass 140.**
   4. **The simulation did not model the protected third or the slip of up to 2 extra intervals,** and its fill target was today's average load.
-     Pass 140's measurement on the real code is the check (done: [Pass 140 build](#review-model-pass-140-build-2026-11-19)); Pass 144 re-runs the 48-scenario grid.
+     Pass 140's measurement on the real code is the check (done: [Pass 140 build](#review-model-pass-140-build-2026-11-19)); Pass 144 re-ran the 48-scenario grid ([Pass 144 build](Decisions.md#review-model-pass-144-build-2026-11-23)).

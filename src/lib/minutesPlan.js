@@ -12,7 +12,8 @@
 // real code. A simulated learner does every task the real timeline lists for each
 // day and logs each as a Full pass, through the real ladder, windows, forms and
 // due list, until every chunk is in Holding. The plan is long enough when the
-// AVERAGE time of those practice days is no more than the budget. A search finds
+// AVERAGE time of those practice days is no more than the budget plus a 10%
+// leeway (MINUTES_PLAN_LEEWAY, below). A search finds
 // the shortest such length. Nothing here is a second formula for how long a chunk
 // takes: it reads the schedule's own price (`effort * EFFORT_TO_MIN`, and
 // `runThroughPrice` for a run-through), so a change to that price (a different
@@ -213,13 +214,20 @@ export function playMinutesPlan(structure, days) {
 
 const average = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 
+// How far over the minutes per day the average practice day may run and still count
+// as fitting: 10% (the owner's word, 2026-12-01; the same band the scheduler's own
+// minutes plans use). The simulated learner is perfect, and a real day swings around
+// its average anyway, so the plan is not lengthened for a few minutes. The budget the
+// person set is unchanged everywhere it is shown; only this test of "fits" has the band.
+export const MINUTES_PLAN_LEEWAY = 0.1;
+
 // Does a plan of `days` fit the budget? Learned inside the plan, and the average
 // practice day (from day 1 to the day the last chunk reached Holding) no more than
-// the budget. What happens after the piece is learned is maintenance, shown as due
-// reviews, and does not set the length.
+// the budget plus its leeway. What happens after the piece is learned is maintenance,
+// shown as due reviews, and does not set the length.
 function fitsAt(structure, budget, days) {
   const { minutes, learnedDay } = playMinutesPlan(structure, days);
-  return learnedDay != null && average(minutes) <= budget;
+  return learnedDay != null && average(minutes) <= budget * (1 + MINUTES_PLAN_LEEWAY);
 }
 
 // How the search finds the length: a bisection between the shortest plan tried and six

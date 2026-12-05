@@ -503,16 +503,21 @@ export function SettingsTab({
         {/* Review plan (Pass 138). The switch between today's review plan and the updated one
             (docs/Algorithms.md#review-model-v2-planned). It changes piece.reviewModel only: the
             practice already logged is never touched, and the way back is always here. Visible
-            for every piece until Pass 144 decides the default for new ones. */}
+            for every piece. Pass 144 left new pieces on the earlier plan (the owner's call: not
+            until she has used the updated plan on a real piece), so this button is how a piece
+            gets it. */}
         {typeof onSetReviewModel === "function" && (
           <div className="panel">
             <h3>Review plan</h3>
             {isReviewModelV2(piece) ? (
               <>
                 <p className="wizard-hint" style={{ marginBottom: 12 }}>
-                  This piece uses the updated review plan. It adds a next-day review for Difficult chunks and for
-                  any chunk whose first session wasn't a Full pass. More changes to reviews will come to the updated
-                  plan over time.
+                  This piece uses the updated review plan. A chunk moves up after a number of passes that depends on
+                  its difficulty and the length of your plan. A review can happen on any day inside a short window,
+                  and the app puts it on a lighter day. Joins and Focus blocks come back as part of a chunk's own
+                  reviews, not as separate tasks. Difficult chunks, and any chunk whose first session wasn't a Full
+                  pass, get a next-day review. Once every chunk has been learned, a whole-piece run-through is planned
+                  every few practice days.
                 </p>
                 {reviewPlanAsking ? (
                   <div role="alert">
@@ -544,9 +549,12 @@ export function SettingsTab({
             ) : (
               <>
                 <p className="wizard-hint" style={{ marginBottom: 12 }}>
-                  This piece uses the earlier review plan. The updated plan adds a next-day review for Difficult
-                  chunks and for any chunk whose first session wasn't a Full pass. More changes to reviews will come
-                  to the updated plan over time.
+                  This piece uses the earlier review plan. The updated plan changes how reviews work. A chunk moves
+                  up after a number of passes that depends on its difficulty and the length of your plan. A review can
+                  happen on any day inside a short window, and the app puts it on a lighter day. Joins and Focus
+                  blocks come back as part of a chunk's own reviews, not as separate tasks. Difficult chunks, and any
+                  chunk whose first session wasn't a Full pass, get a next-day review. Once every chunk has been
+                  learned, a whole-piece run-through is planned every few practice days.
                 </p>
                 {reviewPlanAsking ? (
                   <div role="alert">

@@ -877,10 +877,56 @@ the six-month limit: a reschedule may push a plan past it on purpose.
   a piece switched in Settings. `handleSetReviewModel` (`App.jsx`) goes through `pieceWithReviewModel` (`lib/minutesPlan.js`), which writes
   `reviewModel` and, for a piece planned by minutes, re-derives its length for the plan it is now on (both ways; a piece planned by days gets the
   switch and nothing else). It was a bare write until the pass's own review found a minutes piece kept its old length until the next load or
-  Settings save; a test pins that the length after a switch is the length a reload gives. The days-mode "At least N min/day needed" figure still counts joins and prices
-  introductions only (measured in Pass 144 and left: counting joins is closer to the real load than leaving them out; [Decisions.md](Decisions.md#review-model-pass-144-build-2026-11-23)). A bigger typical run time SHORTENS a plan (60 measures at 60 minutes: 126 days with none, 105 with
+  Settings save; a test pins that the length after a switch is the length a reload gives. The days-mode figure ("At least N/day on average") is this
+  section's simulation too since Pass 150, played to the plan's date ([below](#what-a-plan-set-by-a-date-asks-a-day-pass-150)). A bigger typical run time SHORTENS a plan (60 measures at 60 minutes: 126 days with none, 105 with
   a 10-minute run, 80 with a 30-minute run): the placement fills toward the plan's average load, so heavier days bring reviews
   earlier; it is the real placement's behavior, not a fault of the count.
+
+### What a plan set by a date asks a day (Pass 150)
+
+A piece planned by a target date ("Learn by fixed date") shows one figure under the date: what the plan asks for a practice day.
+Until Pass 150 it read "At least N/day needed at this pace" and priced only the FIRST time each chunk is learned: every item's
+effort at `EFFORT_TO_MIN`, divided by 0.65, padded by `LIBERAL_FACTOR`, over the plan's learning days, rounded up to 5 minutes,
+never under 10. It held no returns to a chunk already learned, so Pass 144 measured it at 0.67 of the updated plan's real load and
+0.31 of today's plan's on the 48-plan grid ([Decisions.md](Decisions.md#review-model-pass-144-build-2026-11-23)).
+
+- **The figure now plays the plan forward** (`averagePracticeDay`, `lib/minutesPlan.js`): the same simulated learner as the minutes
+  plans above (every task the day lists, each a Full pass, at a constant tempo), through the real timeline, ladder, windows, forms and
+  due list, on the piece's OWN review plan (today's plan as well as the updated one; on today's plan a review is the plain chunk at its
+  own price), at the plan's own length, and to its LAST day (a plan set by a date runs to its date; it does not stop when every chunk
+  is learned). The figure is the average of its practice days (rest days and the final run-through day are not practice days; an early
+  run-through's minutes are in its day), rounded UP to the next 5 minutes (`DAY_FIGURE_STEP`). It reads the schedule's own price and
+  nothing else, so it moves by itself with that price, the ladder, the placement or the join rule. A test checks it against
+  `test/review-sim-helper.mjs` day by day on both plans.
+- **The wording is "At least N/day on average"** (the owner's pick, 2026-12-03). "At least" because the learner is perfect, so a real
+  learner should expect this or more; "on average" because days vary (the busiest tenth of days ran 1.4 to 1.9 times the average on the
+  pieces measured). The over-2-hours note (`MAX_RECOMMENDED_MINUTES_PER_DAY`) reads the same figure and says "at least N/day on average",
+  and the Settings summary's "Schedule" line shows it too ("45 days, at least 1h 10m/day on average").
+- **Display only.** The piece's SAVED `minutesPerDay` still comes from the earlier rule, moved unchanged to `minutesPerDayForDaysPlan`
+  (`lib/scheduling.js`; a test pins it value for value), because three things read the saved value as an input: `estimateRescheduleFit`
+  ("at your current pace (N/day)"), `computeRevivalPlan` (its daily packing) and `computeTimeline`'s final run-through day on today's
+  plan. Writing the new figure there would change those schedules; a test fails if ScheduleFields writes it.
+- **Short plans:** the earlier figure padded every price by 1 / 0.65 and `LIBERAL_FACTOR`; this one, like the timeline and the cards, does not.
+  On plans of about three weeks or less, which hold few returns, the new figure can therefore be lower than the old one (every 7-day plan
+  measured, most 10 and 14-day ones); from 30 days on it was always higher. **Kept on purpose (her word, 2026-12-04, "Keep it honest"):**
+  no cushion is added for short plans, so the line asks what the plan's own days ask, as the cards do.
+- **No figure, so the saved one as before:** a plan set by minutes per day (its line is the day count, above), a revival (its plan is
+  packed from the saved figure itself), nothing to practice, or a simulation that fails (a console warning, never an error in the page).
+- **A pure function of the structure, the length and the review plan** (`daysPlanStructureOf`: the minutes plans' list without the
+  saved minutes per day, which ScheduleFields rewrites). Never the clock, the start date, the progress or a reschedule marker: like the
+  earlier figure, it is the whole plan from its first day, not what is left of it. Remembered per structure, length and plan (64
+  entries); one simulation took 8 to 250 ms on a Mac for 60 to 400 measures (today's plan about twice the updated plan's).
+- **Measured** (7 practice days a week; the earlier figure is what the screen showed before):
+
+  | Piece | Days | Earlier figure | Today's plan | Updated plan |
+  |---|---|---|---|---|
+  | 60 measures, balanced | 30 | 40 | 100 | 55 |
+  | 60 measures, mostly hard | 45 | 45 | 135 | 55 |
+  | 100 measures, mostly easy | 75 | 20 | 85 | 40 |
+  | 100 measures, balanced | 45 | 50 | 155 | 70 |
+  | 200 measures, balanced | 75 | 60 | 250 | 105 |
+  | 200 measures, mostly hard | 120 | 55 | 275 | 120 |
+  | 400 measures, balanced | 120 | 75 | 375 | 170 |
 
 ## Import merge
 
@@ -2603,8 +2649,8 @@ are the outcomes the code calls `pass`, `soft-miss` and `fail` (`SESSION_OUTCOME
      one line: "Today's review is a join: play mm. 23–26 ..." or "Today's review is a Focus block: ..."; Piece Map's chunk
      detail says "Next review: a join, mm. 23–26", "a Focus block" or "this chunk". Wording proposed, to be confirmed.
    - **Not done, on purpose.** Revival keeps its own plan (`computeRevivalPlan` still lists transitions for practice;
-     it has no ladder); the days-mode "min/day needed" figure in `ScheduleFields` still counts transitions and combos (measured in Pass 144 and left;
-     the minutes-mode day count was Pass 143's and is built: [Minutes plans on review model 2](#minutes-plans-on-review-model-2-pass-143)); the Progress "Estimated vs. actual" panel
+     it has no ladder); the days-mode figure in `ScheduleFields` used to count transitions and combos as items and is played forward since Pass 150
+     ([What a plan set by a date asks a day](#what-a-plan-set-by-a-date-asks-a-day-pass-150)); the minutes-mode day count was Pass 143's and is built: [Minutes plans on review model 2](#minutes-plans-on-review-model-2-pass-143)); the Progress "Estimated vs. actual" panel
      still lists a join's old history, and a join's time is logged under the visiting chunk against that chunk's estimate
      (Pass 145 learns time by form).
 5. **Whole-piece run-throughs start as soon as the last chunk is introduced** and repeat every
@@ -2851,7 +2897,7 @@ Piece Map's "Related chunks" drops joins and its chunk detail says what the next
 "Estimated vs. actual" panel is left as it is (history is kept; a join's time counts under the visiting chunk);
 Interleaved eligibility is base chunks only (`TodayTab`); the revival reassessment walk was already base chunks only
 and revival's own plan is untouched; `history.js` keeps joins' old sessions as history; `maintenance.js` lists base
-chunks only and prices by form; `ScheduleFields`' minutes-mode day count is Pass 143's (built), and its days-mode "min/day needed" figure was measured in Pass 144 and left as it was.
+chunks only and prices by form; `ScheduleFields`' minutes-mode day count is Pass 143's (built), and its days-mode figure is played forward since Pass 150 (display only).
 
 **What builds each rule** (the backlog's pass numbers; each pass applies only to a piece on
 `reviewModel` 2 unless it says so): 137 shows a time estimate and a timer on every card

@@ -4675,7 +4675,7 @@ figure is left for Pass 144. The new file `src/lib/minutesPlan.js` was accepted 
   the card's Touches, on the review's request; the logic is in `lib/` so six tests could pin it (the length after a switch equals what a reload
   gives, both ways; the reschedule floor holds across a switch; the failing-simulation fallback; the handler must use the function), each
   caught by a deliberate breakage.
-- **The days-mode "At least N min/day needed" figure still counts joins and is introduction only** (Pass 144). Real plans cost 2 to 4 times it. **Measured in Pass 144 and left: dropping the joins would move it further from the real load, not closer** ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
+- **The days-mode "At least N min/day needed" figure still counts joins and is introduction only** (Pass 144; **fixed in Pass 150**, [Pass 150 build](#review-model-pass-150-build-2026-12-04), display only). Real plans cost 2 to 4 times it. **Measured in Pass 144 and left: dropping the joins would move it further from the real load, not closer** ([Pass 144 build](#review-model-pass-144-build-2026-11-23)).
 - **A longer typical run time shortens the plan** (60 measures at 60 minutes: 126 days, 105 with a 10-minute run, 80 with 30): the real
   placement fills toward the plan's average load, so heavier days bring reviews earlier. Real behavior of the placement, but odd to read.
 - **Fitting is jittery in the plan's length near the shortest** (a length can fit where the next one does not), so a length is "one that
@@ -4871,7 +4871,7 @@ her rule as stated.
 
 **Open, found while building** (none blocks a later pass):
 - **Holding on 45 and 75 day plans (the join rule): decided 2026-12-03, her version (the other half comes soon), to be built in its own pass after this one merges.** See "The join rule and the min/day figure, decided" above. Until then the test pins today's shortfall.
-- **The days-mode "min/day needed" figure** understates on either plan: decided 2026-12-03, fixed in its own pass (its own session), not here.
+- **The days-mode "min/day needed" figure** understates on either plan: decided 2026-12-03, fixed in its own pass (its own session), not here. **Done in Pass 150** ([Pass 150 build](#review-model-pass-150-build-2026-12-04)): it now reads "At least N/day on average", played forward on both plans, display only.
 - **The ladder editor's six boxes that do nothing on the updated plan: hidden (her word, 2026-12-01).** Closed. They come back on the earlier plan with the values she had.
 - **Strict average against 10% leeway for minutes plans: decided, 10% (her word, 2026-12-01).** Built after the Pass 144 commit, as its own change (`lib/minutesPlan.js`), see "The minutes plan's leeway" above. **The 117-against-126-day jitter and the first-load cost** (Pass 143's) were not looked at again: no new data.
 - **A minutes plan in progress re-flows when its length moves (found in Pass 144's review, 2026-12-04; not fixed).** A piece on the updated plan planned by minutes per day gets its
@@ -4883,6 +4883,75 @@ her rule as stated.
 - **The plan as first drawn holds about a quarter of the real minutes** (above): relevant to Tier 13's finish forecast (Pass 147). Owner: Pass 147.
 - **The grid's learner is perfect.** No Partial passes, no missed days; the joint test covers one Partial pass and a break before a reschedule, not their effect on a whole plan.
 - **Hand checks are hers:** a fresh piece from an empty screen, a phone and Safari, and the join and Focus block wording on a real device. Not done by Pass 144.
+
+### Review model, Pass 150 build (2026-12-04)
+
+**The days-mode figure tells the truth.** A plan set by a target date shows one figure under the date. It priced only the first time each chunk is
+learned, so it was 0.67 of what the updated plan really asks and 0.31 of what today's plan asks (Pass 144's grid). Her word on 2026-12-03 was to fix it
+in its own pass ("fix the m/day in a separate pass"). The pass was planned in its own session from `main`, and she gave the plan a "go ahead" to four
+recommendations. No backlog card covered it, so the number is the next free one (145 is "your own pace", display only, a different thing).
+
+**Her decisions (2026-12-03, "go ahead"):**
+1. **Both review plans get the true figure**, not only the updated plan. New pieces still start on today's plan (Pass 144), and that is where the
+   figure was furthest off. She was told the side effect: on today's plan the over-2-hours note now shows for most mid-size pieces (100 measures in
+   45 days reads at least 2h 35m a day), because that is what that plan really asks at the app's price.
+2. **"At least N/day on average"**, not "About N" and not the old words. The learner is perfect, so the average is the least a real learner should
+   expect. Days vary, too. **No new "won't be learned by this date" message** in this pass: when a plan is too heavy, the over-2-hours note says so,
+   with the same number.
+3. **Pass 150.**
+4. **Display only.** The saved `minutesPerDay` is unchanged. Found while planning: three things read that saved value as an input, not as a label.
+   They are `estimateRescheduleFit` ("at your current pace (N/day)"), `computeRevivalPlan` (its daily packing) and `computeTimeline`'s final
+   run-through day on today's plan (`d.minutes = piece.minutesPerDay`). Writing the true figure there would change reschedules, revival plans and
+   today's-plan timelines. The task's rule was "display only, a piece on today's plan keeps a byte-identical schedule".
+
+**Built.**
+- `averagePracticeDay` (`lib/minutesPlan.js`) plays the plan forward with Pass 143's learner. It runs at the plan's own length, on the piece's own
+  review plan, to its last day, and reports the average practice day rounded up to 5 minutes. To do that, Pass 143's day loop became `playPlan`
+  with two options. Left out, they give exactly what `playMinutesPlan` did: its recorded lengths and its drift test are unchanged. The learner's
+  `prepareReturn` now reads the piece's plan, and a return takes a form only on the updated plan. `test/review-sim-helper.mjs` has the same gate.
+- The earlier rule moved, unchanged, from `ScheduleFields.jsx`'s effect to `minutesPerDayForDaysPlan` (`lib/scheduling.js`), so a test can pin the
+  SAVED value. A test compares it value for value with the inline rule as it stood, on 540 combinations.
+- `ScheduleFields.jsx` shows the new figure on the line ("At least N/day on average") and in the over-2-hours note ("at least N/day on average").
+  The Settings summary's "Schedule" line shows it too. A revival, a plan set by minutes, nothing to practice and a failed simulation all show the
+  saved figure as before.
+- `test/days-plan-figure.test.mjs`, 21 tests: recorded figures on both plans, the drift guard against the helper on both plans, the whole plan to
+  its date, the rounding, the old figure not shown (a lib test and source checks of the two screens), the saved rule pinned, nobody else calls it,
+  the cases with no figure, and purity.
+
+**Measured** (7 practice days a week; "earlier figure" is what the screen showed before):
+
+| Piece | Days | Earlier figure | Today's plan | Updated plan |
+|---|---|---|---|---|
+| 60 measures, balanced | 30 | 40 | 100 | 55 |
+| 60 measures, mostly hard | 45 | 45 | 135 | 55 |
+| 100 measures, mostly easy | 75 | 20 | 85 | 40 |
+| 100 measures, balanced | 45 | 50 | 155 | 70 |
+| 200 measures, balanced | 75 | 60 | 250 | 105 |
+| 200 measures, mostly hard | 120 | 55 | 275 | 120 |
+| 400 measures, balanced | 120 | 75 | 375 | 170 |
+
+**Checks.** 2,190 tests (2,189 pass, 1 skipped as before; 21 new in `test/days-plan-figure.test.mjs`); `npm run build` succeeds. **13 deliberate breakages, each put back:** 12 caught (the figure is the earlier rule; the line, the over-2-hours note or the Settings summary shows the saved figure; the saved rule changed; the new figure saved as minutes per day; a plan set by a date stopped once learned; simulated as a minutes plan; a revival given a figure; the saved minutes per day read; rounded to the nearest 5 instead of up; a failed simulation thrown into the page). One was not caught and is not a fault: dropping the "updated plan only" gate on a return's form changes nothing, because on today's plan no session carries a form, so `nextReviewForm` always answers the plain chunk; the gate stays, to match `test/review-sim-helper.mjs`. **Seen in a browser** on a throwaway address (`127.0.0.1:5173`, a piece made by the real wizard, deleted afterwards through Delete this piece; none of her addresses or data touched): the wizard's schedule step read "At least 1h 35m/day on average" for its default (100 Workable measures, 21 days, today's plan), "At least 1h 15m" at 45 days and "At least 2h 5m" at 7 days with the over-2-hours note reading "at least 2h 5m/day on average", each equal to `averagePracticeDay` called in the same page; after Generate my plan the saved minutes per day was 25 (the earlier rule) and the Settings summary read "45 days, at least 1h 15m/day on average"; after "Update this piece's review plan" it read "at least 35m" with the saved value still 25; the edit page read "At least 35m/day on average", 50m at 5 practice days a week; no console errors. **Not seen:** a phone, Safari, a real piece.
+
+**Open, found while building** (none blocks another pass):
+- **On a plan of about three weeks or less the figure can now be LOWER than before** (measured on 12 pieces of 32 to 200 measures per length: lower on
+  every 7-day plan on both review plans, most 10-day plans, and 10 of 12 14-day plans on the updated plan; from 30 days on never lower, and 2 to 4
+  times higher on today's plan). The earlier figure padded every price by 1 / 0.65 and LIBERAL_FACTOR (1.85 times in all); the timeline, the
+  cards' "planned about N min" and this figure use the schedule's own price, unpadded, as the pass was asked to. Short plans hold few returns, so
+  there the padding outweighed them. **Decided 2026-12-04, her word "Keep it honest":** no cushion. The line asks what the plan's own days
+  ask, at the price the cards show; "At least ... on average" already says a real day runs longer. (Asked with 60 measures: 7 days read
+  3h 15m before, now 2h 20m on today's plan and 1h 40m on the updated one; 30 days read 40m before, now 1h 40m and 55m.)
+- **The saved minutes per day still understates, where it is read.** The reschedule heads-up says "at your current pace (N/day)" with it. Switching a
+  plan from a date to minutes per day carries it over as the budget, so the minutes plan comes out longer than the date it replaced. Both are as
+  before this pass (display only, her decision 4). Changing what the reschedule check and revival read is its own decision.
+- **The figure is the whole plan from its first day, not what is left of it**, as the earlier figure was. A piece halfway through shows the whole
+  plan's average. "What is left" is Pass 147's finish forecast.
+- **It rests on the app's price** (`EFFORT_TO_MIN`; on today's plan a review costs what learning the chunk costs), which has not been checked against
+  real practice. Pass 146 scores that price; a change to it moves this figure at the next render.
+- **The learner is perfect**, so real days run longer than the figure on average, and the busiest tenth of days ran 1.4 to 1.9 times it.
+- **The join pass** (her version, decided 2026-12-03) will move the updated plan's figure by itself. That is expected, and nothing is stored.
+- **Cost:** one simulation per change of date, practice days a week or structure, remembered after. On a Mac it took 8 to 250 ms for 60 to 400
+  measures. Not timed on a phone.
+- **Not seen:** a phone, Safari, a real piece of hers.
 
 ## UX
 

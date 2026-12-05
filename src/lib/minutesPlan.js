@@ -84,16 +84,19 @@ export function planStructureOf(piece) {
   return out;
 }
 
-function simulationPiece(structure, days) {
+// Pass 150 added the two options, for the days-mode "min/day" figure (below). Left out,
+// the piece is what Pass 143's minutes plan always simulated: planned by minutes, on
+// review model 2.
+function simulationPiece(structure, days, { scheduleMode = "minutes", reviewModel = 2 } = {}) {
   return {
     id: "minutes-plan-simulation",
     ...structure,
     startDate: SIM_START,
     daysToLearn: days,
-    scheduleMode: "minutes",
+    scheduleMode,
     targetBPM: null,
     progress: {},
-    reviewModel: 2,
+    reviewModel: reviewModel === 2 ? 2 : null,
     status: "active",
   };
 }
@@ -107,7 +110,8 @@ function logFullPass(p, chunkSet, chunkId, day, date, form, partnerIds) {
   const bpm = 60;
   const cleanReps = 5;
   const progress = { ...p.progress };
-  const ret = prepareReturn({ onModelTwo: true, chunkId, progress, outcome: result, sentForm: form, sentPartnerIds: partnerIds });
+  // The piece's own plan (Pass 150 plays today's plan too; on it no form is ever sent).
+  const ret = prepareReturn({ onModelTwo: isReviewModelV2(p), chunkId, progress, outcome: result, sentForm: form, sentPartnerIds: partnerIds });
   Object.keys(ret.progress).forEach((id) => {
     if (ret.progress[id] !== progress[id]) progress[id] = ret.progress[id];
   });
@@ -172,11 +176,22 @@ function logFullPass(p, chunkSet, chunkId, day, date, form, partnerIds) {
 // test/review-sim-helper.mjs) and the day the last chunk reached Holding (null
 // when it never did within `days`).
 export function playMinutesPlan(structure, days) {
-  let p = simulationPiece(structure, days);
+  return playPlan(simulationPiece(structure, days), days, { untilLearned: true });
+}
+
+// The day loop itself, shared by the minutes plan above and the days-mode figure
+// below (Pass 150). `untilLearned` stops on the day the last chunk reaches Holding
+// (a minutes plan's length is set by that day); otherwise every day of the plan is
+// played, as a plan set by a date runs to its date. `learnedDay` is the first day
+// every chunk was in Holding either way. On today's plan (no review model) a review
+// is the plain chunk at its own price, as in test/review-sim-helper.mjs.
+function playPlan(start, days, { untilLearned }) {
+  let p = start;
+  const modelTwo = isReviewModelV2(p);
   const minutes = [];
   const rows = [];
   let learnedDay = null;
-  for (let d = 1; d <= days && learnedDay == null; d++) {
+  for (let d = 1; d <= days && (!untilLearned || learnedDay == null); d++) {
     // The chunk grid never depends on what has been logged, so it is made once a day.
     const chunkSet = generateAllChunks(p);
     const byId = Object.fromEntries(chunkSet.all.map((c) => [c.id, c]));
@@ -195,7 +210,7 @@ export function playMinutesPlan(structure, days) {
     let total = runThroughMinutes;
     for (const id of ids) {
       const isReview = reviewIds.has(id) && !merged.newChunkIds.includes(id) && !merged.specialChunkIds.includes(id);
-      if (isReview && isReturnDue(p.progress[id], date)) {
+      if (modelTwo && isReview && isReturnDue(p.progress[id], date)) {
         // A return takes a form and is priced at that form's own measures (Pass 141).
         const f = nextReviewForm(byId[id], chunkSet, p.progress);
         total += f.formChunk.effort * EFFORT_TO_MIN;
@@ -207,7 +222,7 @@ export function playMinutesPlan(structure, days) {
     }
     minutes.push(total);
     rows.push({ day: d, minutes: total, runThroughMinutes });
-    if (isPieceLearned(p, chunkSet)) learnedDay = d;
+    if (learnedDay == null && isPieceLearned(p, chunkSet)) learnedDay = d;
   }
   return { minutes, rows, learnedDay };
 }
@@ -263,10 +278,96 @@ export function searchMinutesPlan(structure, budget, fits = fitsAt) {
 
 const CACHE_LIMIT = 64;
 const planCache = new Map();
+const dayCache = new Map();
 
 // For the tests only: the memory above would hide a change of behavior between two calls.
 export function clearMinutesPlanCache() {
   planCache.clear();
+  dayCache.clear();
+}
+
+// Pass 150 — the days-mode "At least N/day on average" figure (ScheduleFields, and the
+// Settings summary). A plan set by a date used to show a figure that priced only the
+// first time each chunk is learned (`minutesPerDayForDaysPlan`, lib/scheduling.js), so
+// it was a third to two thirds of what the plan really asks: it left out every return
+// to a chunk already learned (Pass 144 measured it at 0.67 of the updated plan's real
+// load and 0.31 of today's plan's, on plans of 30 to 120 days; on a plan of three weeks
+// or less its padding, 1 / 0.65 and LIBERAL_FACTOR, could outweigh the returns). This plays the piece's own plan forward with the
+// same learner as the minutes plan, at the plan's own length and on the piece's own
+// review plan, to its last day, and reports the average practice day.
+//
+// DISPLAY ONLY. The saved `minutesPerDay` of a piece planned by days still comes from
+// the earlier rule, because three things read it as an input (the reschedule check's
+// "at your current pace", the revival plan's daily packing, and today's plan's final
+// run-through day) and the owner chose not to change any schedule (2026-12-03). The
+// learner is perfect (every attempt a Full pass), so the figure is the LEAST a real
+// learner should expect on average, which is why the line says "at least".
+
+// What this simulation reads from the piece: the minutes plan's list without the
+// budget, which a plan set by a date never reads (the final run-through day on today's
+// plan does, and it is not a practice day here). Kept out so the saved minutes per day,
+// which ScheduleFields rewrites, cannot move the figure or bust the memory.
+const DAYS_PLAN_FIELDS = STRUCTURE_FIELDS.filter((k) => k !== "minutesPerDay");
+
+export function daysPlanStructureOf(piece) {
+  const out = {};
+  DAYS_PLAN_FIELDS.forEach((k) => {
+    if (piece[k] !== undefined) out[k] = piece[k];
+  });
+  return out;
+}
+
+// Every practice day of a plan set by a date, played to its last day. `reviewModel` is
+// 2 for the updated plan, anything else for today's plan.
+export function playDaysPlan(structure, days, reviewModel) {
+  return playPlan(simulationPiece(structure, days, { scheduleMode: "days", reviewModel }), days, { untilLearned: false });
+}
+
+// The figure is rounded UP to the next 5 minutes (the earlier figure did the same), so
+// it never reads lower than the played-forward average.
+export const DAY_FIGURE_STEP = 5;
+
+// { minutes, average, practiceDays, learnedDay } for a piece planned by days, or null
+// when there is nothing to show (a piece planned by minutes, no practice day, nothing
+// to practice) or the simulation fails, in which case the caller shows the saved
+// minutes per day as before; it never throws into a page. `minutes` is what to show,
+// `average` the exact played-forward average. Pure: never reads the clock, the start
+// date, the progress or a reschedule marker (the plan is the whole plan from its first
+// day, as the earlier figure was). Remembered per structure, length and review plan,
+// so a Settings page that re-renders on every keystroke runs it once. `play` is
+// there so a test can make it fail.
+export function averagePracticeDay(piece, play = playDaysPlan) {
+  if (!piece || piece.scheduleMode !== "days") return null;
+  // A revival's plan is packed from the saved minutes per day itself (computeRevivalPlan),
+  // not from this timeline, so the saved figure is the true one there.
+  if (piece.revival && piece.revival.active) return null;
+  const days = Math.max(1, Math.round(Number(piece.daysToLearn) || 1));
+  const model = isReviewModelV2(piece) ? 2 : null;
+  const structure = daysPlanStructureOf(piece);
+  const key = JSON.stringify({ structure, days, model });
+  if (play === playDaysPlan && dayCache.has(key)) return dayCache.get(key);
+  let result;
+  try {
+    const { minutes, learnedDay } = play(structure, days, model);
+    const avg = average(minutes);
+    result =
+      minutes.length && avg > 0
+        ? Object.freeze({
+            minutes: Math.max(DAY_FIGURE_STEP, Math.ceil(avg / DAY_FIGURE_STEP) * DAY_FIGURE_STEP),
+            average: avg,
+            practiceDays: minutes.length,
+            learnedDay,
+          })
+        : null;
+  } catch (err) {
+    if (typeof console !== "undefined") console.warn("Days plan: could not play the plan forward, showing the saved minutes per day.", err);
+    return null;
+  }
+  if (play === playDaysPlan) {
+    if (dayCache.size >= CACHE_LIMIT) dayCache.delete(dayCache.keys().next().value);
+    dayCache.set(key, result);
+  }
+  return result;
 }
 
 // { days, fits } for a piece on review model 2 planned by minutes per day. `fits` is

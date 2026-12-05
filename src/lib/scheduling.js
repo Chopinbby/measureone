@@ -97,6 +97,23 @@ export function computeDaysNeededForMinutesPerDay(chunkSet, minutesPerDay, pract
   return Math.max(1, Math.ceil((practiceDaysNeeded * 7) / days));
 }
 
+// The SAVED minutes per day of a piece planned by a date ("days" scheduleMode):
+// moved here unchanged from ScheduleFields.jsx's effect in Pass 150, so a test can pin
+// it. It prices only the first time each chunk is learned (every item's effort, over
+// the plan's learning days, padded), so it is NOT what the plan asks for a day, and it
+// is no longer what the screen shows: that is `averagePracticeDay` (lib/minutesPlan.js),
+// display only. This one stays because three things read the saved value as an input
+// (estimateRescheduleFit's "at your current pace", computeRevivalPlan's daily packing
+// and computeTimeline's final run-through day on today's plan), and changing it would
+// change their schedules (the owner's choice, 2026-12-03: display only).
+export function minutesPerDayForDaysPlan(chunkSet, calendarDays, practiceDaysPerWeek) {
+  const totalMinutesNeeded = (chunkSet.all.reduce((s, c) => s + c.effort, 0) * EFFORT_TO_MIN) / 0.65;
+  const practiceDayCount = Math.max(1, Math.round((calendarDays * practiceDaysPerWeek) / 7));
+  const consolidationDays = practiceDayCount >= 5 ? 1 : 0;
+  const learningDays = Math.max(1, practiceDayCount - consolidationDays);
+  return Math.max(10, Math.ceil((totalMinutesNeeded * LIBERAL_FACTOR) / learningDays / 5) * 5);
+}
+
 // Keeps piece.daysToLearn honest against piece.minutesPerDay for a
 // scheduleMode: "minutes" piece. ScheduleFields already performs this same
 // reconciliation live, as a side effect of the Schedule panel being mounted

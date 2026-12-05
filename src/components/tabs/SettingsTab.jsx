@@ -23,6 +23,7 @@ import { DocumentsList } from "../fields/DocumentsList";
 import { isPlanActuallyComplete, isReviewModelV2 } from "../../lib/scheduling";
 import { isInRevival } from "../../lib/revival";
 import { formatMinutes } from "../../lib/utils";
+import { averagePracticeDay } from "../../lib/minutesPlan";
 import { ASK_ME_AGAIN_LABEL, describeAskMeAgainHint } from "../../lib/accountSync";
 
 // The grayed-out look for the plan-incomplete Archive button comes from the
@@ -33,6 +34,18 @@ import { ASK_ME_AGAIN_LABEL, describeAskMeAgainHint } from "../../lib/accountSyn
 // (confirmed: disabled alone already blocks clicks/keyboard, so it isn't
 // needed for that).
 const ARCHIVE_LOCKED_TITLE = "Available once this piece's learning plan is actually finished";
+
+// The "Schedule" line of the piece summary. A plan set by a date shows what it really
+// asks for a practice day, reviews included (Pass 150, lib/minutesPlan.js, display only),
+// the same figure as the edit page's "At least N/day on average". A plan set by minutes
+// shows the person's own budget, and a revival (or a figure that could not be worked
+// out) the saved minutes per day, as before.
+function scheduleSummary(piece) {
+  const realDay = averagePracticeDay(piece);
+  return realDay
+    ? `${piece.daysToLearn} days, at least ${formatMinutes(realDay.minutes)}/day on average`
+    : `${piece.daysToLearn} days, ${formatMinutes(piece.minutesPerDay)}/day`;
+}
 
 export function SettingsTab({
   piece,
@@ -472,7 +485,7 @@ export function SettingsTab({
             <div><dt>Name</dt><dd>{piece.name}</dd></div>
             {piece.composer && <div><dt>Composer</dt><dd>{piece.composer}</dd></div>}
             <div><dt>Measures</dt><dd className="mono">{piece.totalMeasures}</dd></div>
-            <div><dt>Schedule</dt><dd className="mono">{piece.daysToLearn} days, {formatMinutes(piece.minutesPerDay)}/day</dd></div>
+            <div><dt>Schedule</dt><dd className="mono">{scheduleSummary(piece)}</dd></div>
             {piece.homeKey && <div><dt>Key</dt><dd><KeyText text={keyLabel(piece.homeKey)} /></dd></div>}
             {piece.otherKeys?.length > 0 && (
               <div><dt>Other keys</dt><dd><KeyText text={piece.otherKeys.map(keyLabel).join(", ")} /></dd></div>

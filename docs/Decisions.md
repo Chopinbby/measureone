@@ -4701,6 +4701,11 @@ figure is left for Pass 144. The new file `src/lib/minutesPlan.js` was accepted 
 
 ### Review model, Pass 144 build (2026-11-23)
 
+**Merged 2026-12-04 (PR #112, merge commit `662b98b`), live as `index-Dak8jgat.js` on all four addresses** (read from outside that evening: the file holds this pass's
+ladder-editor hint). The branch also carries the 10% leeway and the hidden ladder boxes (her word, 2026-12-01), her join and min/day decisions (2026-12-03) and Quincy's
+review of those two changes (2026-12-04, below). The owner has no real piece on the updated plan set by minutes per day (her answer, 2026-12-04), so the re-flow found in
+that review touches none of hers. Her hand checks are still open (the last item below).
+
 **Built:** the whole-model check of Passes 138 to 143. It adds no rule. (1) The 48-plan grid re-run on the real code with joins and run-throughs in, and three
 variants measured (below). (2) A committed test, `test/review-model-whole.test.mjs`: an 18-plan recorded subset, and ONE piece taken through every step a person
 would meet (introductions, the next-day touch, windows, joins and Focus blocks, an early run-through, a flagged chunk, a Partial pass, an Undo, a reschedule twice

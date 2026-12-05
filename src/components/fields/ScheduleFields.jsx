@@ -1,11 +1,9 @@
 import { useMemo, useEffect } from "react";
 import { NumberInput } from "../NumberInput";
 import { autoChunkSize, generateAllChunks } from "../../lib/chunking";
-import { computeDaysNeededForMinutesPerDay, isReviewModelV2 } from "../../lib/scheduling";
-import { modelTwoMinutesPlan } from "../../lib/minutesPlan";
+import { computeDaysNeededForMinutesPerDay, minutesPerDayForDaysPlan, isReviewModelV2 } from "../../lib/scheduling";
+import { modelTwoMinutesPlan, averagePracticeDay } from "../../lib/minutesPlan";
 import {
-  EFFORT_TO_MIN,
-  LIBERAL_FACTOR,
   MIN_PRACTICE_DAYS_PER_WEEK,
   MAX_PRACTICE_DAYS_PER_WEEK,
   MAX_RECOMMENDED_MINUTES_PER_DAY,
@@ -31,11 +29,6 @@ export function ScheduleFields({ draft, set, isRevival = false }) {
       draft.recurringPairs,
     ]
   );
-  const totalMinutesNeeded = useMemo(
-    () => (chunkSet.all.reduce((s, c) => s + c.effort, 0) * EFFORT_TO_MIN) / 0.65,
-    [chunkSet]
-  );
-
   const practiceDaysPerWeek = clamp(draft.practiceDaysPerWeek || MAX_PRACTICE_DAYS_PER_WEEK, MIN_PRACTICE_DAYS_PER_WEEK, MAX_PRACTICE_DAYS_PER_WEEK);
 
   const startDate = draft.startDate || todayISODate();
@@ -58,10 +51,9 @@ export function ScheduleFields({ draft, set, isRevival = false }) {
   useEffect(() => {
     if (draft.scheduleMode === "days") {
       const calendarDays = Math.max(1, daysBetweenInclusive(startDate, draft.targetDate) || 1);
-      const practiceDayCount = Math.max(1, Math.round((calendarDays * practiceDaysPerWeek) / 7));
-      const consolidationDays = practiceDayCount >= 5 ? 1 : 0;
-      const learningDays = Math.max(1, practiceDayCount - consolidationDays);
-      const needed = Math.max(10, Math.ceil((totalMinutesNeeded * LIBERAL_FACTOR) / learningDays / 5) * 5);
+      // The SAVED minutes per day (Pass 150 moved the rule to lib/scheduling.js,
+      // unchanged). It is not what the line below shows: see `realDay`.
+      const needed = minutesPerDayForDaysPlan(chunkSet, calendarDays, practiceDaysPerWeek);
       if (calendarDays !== draft.daysToLearn) set({ daysToLearn: calendarDays });
       if (needed !== draft.minutesPerDay) set({ minutesPerDay: needed });
     } else {
@@ -71,7 +63,21 @@ export function ScheduleFields({ draft, set, isRevival = false }) {
       if (calendarDaysNeeded !== draft.daysToLearn) set({ daysToLearn: calendarDaysNeeded });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.scheduleMode, startDate, draft.targetDate, draft.daysToLearn, draft.minutesPerDay, practiceDaysPerWeek, totalMinutesNeeded, chunkSet.all.length, modelTwoPlan]);
+  }, [draft.scheduleMode, startDate, draft.targetDate, draft.daysToLearn, draft.minutesPerDay, practiceDaysPerWeek, chunkSet, chunkSet.all.length, modelTwoPlan]);
+
+  // Pass 150: what a plan set by a date really asks for a practice day, on average,
+  // reviews included (lib/minutesPlan.js plays the plan forward). Display only: the
+  // saved minutes per day above is unchanged. null for a plan set by minutes, for a
+  // revival (its plan is packed from the saved figure itself) and if it could not be
+  // worked out; the line then shows the saved figure, as before. Worked out at the
+  // length the date gives (the effect above writes daysToLearn a render later).
+  const planDays = draft.scheduleMode === "days" ? Math.max(1, daysBetweenInclusive(startDate, draft.targetDate) || 1) : null;
+  const realDay = useMemo(
+    () => (planDays == null || isRevival ? null : averagePracticeDay({ ...draft, daysToLearn: planDays })),
+    [draft, planDays, isRevival]
+  );
+  // The figure the line and the over-2-hours note both show.
+  const dayFigure = realDay ? realDay.minutes : draft.minutesPerDay;
 
   // Same underlying condition in both modes — this piece has more material
   // than fits comfortably — surfaced differently per mode since "fits
@@ -83,7 +89,7 @@ export function ScheduleFields({ draft, set, isRevival = false }) {
   // user's own fixed input, daysToLearn is what stretches to fit it, so
   // there's no pace to overshoot — an unusually long resulting plan is the
   // analogous signal instead.
-  const overloaded = draft.scheduleMode === "days" && draft.minutesPerDay > MAX_RECOMMENDED_MINUTES_PER_DAY;
+  const overloaded = draft.scheduleMode === "days" && dayFigure > MAX_RECOMMENDED_MINUTES_PER_DAY;
   // A piece on the updated plan is alerted only when its budget cannot be met inside
   // six months (the owner's limit, 2026-11-22: lib/minutesPlan.js); its plans normally run
   // past three months, so the three-month note would be on for nearly every one of them.
@@ -128,8 +134,8 @@ export function ScheduleFields({ draft, set, isRevival = false }) {
             <>
               <p className="plan-fit-banner-title">This plan will require spending over 2 hours/day on this piece</p>
               <p className="plan-fit-banner-sub">
-                At this pace, you will need to practice this piece approximately{" "}
-                <strong className="mono">{formatMinutes(draft.minutesPerDay)}</strong>/day to learn it by{" "}
+                At this pace, you will need to practice this piece {realDay ? "at least" : "approximately"}{" "}
+                <strong className="mono">{formatMinutes(dayFigure)}</strong>/day{realDay ? " on average" : ""} to learn it by{" "}
                 {targetDateLabel || "your target date"}. To lighten the daily load, set the date farther out
                 {practiceDaysPerWeek < 7 ? " or practice more days per week" : ""}. Otherwise… get ready to lock
                 in 🕶️
@@ -180,7 +186,15 @@ export function ScheduleFields({ draft, set, isRevival = false }) {
             />
           </label>
           <p className="derived-stat">
-            At least <strong className="mono">{formatMinutes(draft.minutesPerDay)}</strong>/day needed at this pace
+            {realDay ? (
+              <>
+                At least <strong className="mono">{formatMinutes(realDay.minutes)}</strong>/day on average
+              </>
+            ) : (
+              <>
+                At least <strong className="mono">{formatMinutes(draft.minutesPerDay)}</strong>/day needed at this pace
+              </>
+            )}
           </p>
         </>
       ) : (

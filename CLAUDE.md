@@ -530,7 +530,9 @@ chunking, scheduling, and confidence are actually computed, see
   and `logFullPass` in this file); the drift test compares the last two. **The lengths follow the schedule's price** (`effort * EFFORT_TO_MIN`,
   `runThroughPrice`), nothing else: Pass 145 is display only and does not lower them. Fitting is jittery in the plan's length near the shortest, so
   never promise "every longer plan fits" or "the shortest ever" (a test pins what is promised). Never throw into a load: it falls back to the
-  earlier rule. Seeded report and measurements: [`Algorithms.md`](docs/Algorithms.md#minutes-plans-on-review-model-2-pass-143).
+  earlier rule. **A change that moves these lengths re-flows every such piece already in progress from day 1** (days practised as planned can
+  read "behind" until a Reschedule; found 2026-12-04, logged open, owner the join pass): say so in the hand-off of any pass that moves them.
+  Seeded report and measurements: [`Algorithms.md`](docs/Algorithms.md#minutes-plans-on-review-model-2-pass-143).
 
 ## Revival
 

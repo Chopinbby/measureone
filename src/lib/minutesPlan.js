@@ -12,7 +12,8 @@
 // real code. A simulated learner does every task the real timeline lists for each
 // day and logs each as a Full pass, through the real ladder, windows, forms and
 // due list, until every chunk is in Holding. The plan is long enough when the
-// AVERAGE time of those practice days is no more than the budget. A search finds
+// AVERAGE time of those practice days is no more than the budget plus a 10%
+// leeway (MINUTES_PLAN_LEEWAY, below). A search finds
 // the shortest such length. Nothing here is a second formula for how long a chunk
 // takes: it reads the schedule's own price (`effort * EFFORT_TO_MIN`, and
 // `runThroughPrice` for a run-through), so a change to that price (a different

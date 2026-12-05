@@ -806,9 +806,10 @@ the six-month limit: a reschedule may push a plan past it on purpose.
   this is the SHORTEST the plan could be; when a real plan runs out before the piece is learned, the 14-day auto-extension
   (unchanged) carries on.
 - **What "fits" means** (`fitsAt`): the piece is in Holding inside the plan, and the AVERAGE practice day (day 1 to the day the last
-  chunk reached Holding; rest days and the final run-through day are not practice days) is no more than the minutes per day. The
-  day's minutes are each task at `effort * EFFORT_TO_MIN` (a return at its form's own measures) plus the early run-through's
-  minutes (`day.runThroughMinutes`, Pass 142). Strict, not "within 10%": the three seeded pieces that did not fit were 2% to 44% over.
+  chunk reached Holding; rest days and the final run-through day are not practice days) is no more than the minutes per day plus
+  10% (`MINUTES_PLAN_LEEWAY`, the bullet on the leeway below). The day's minutes are each task at `effort * EFFORT_TO_MIN` (a return at
+  its form's own measures) plus the early run-through's minutes (`day.runThroughMinutes`, Pass 142). Pass 143 built it strict (no more
+  than the minutes per day; the three seeded pieces that did not fit were 2% to 44% over); the owner chose the 10% on 2026-12-01.
   Maintenance after the piece is learned is shown as due reviews and does not set the length. **It is NOT a per-day cap:** one
   Difficult chunk's first session is 30 minutes, so single days run over (2% to 72% of days over 110% of the budget in the seeded
   pieces; the busiest day 75 to 287 minutes), exactly as the derivation above says for today's plan.
@@ -825,6 +826,18 @@ the six-month limit: a reschedule may push a plan past it on purpose.
   hard at 45 minutes did not fit strictly and is 164 now; 200 at 60 minutes did not fit strictly and is 179 now; 200 at 90 minutes 102 strict, 94 now; **100 balanced at 30 minutes, which
   did not fit in six months, fits at 182 days (just inside the limit)**. A piece whose length is set by the shortest the ladder can finish (60 balanced measures: 126 days at every budget
   from 30 to 90) is unchanged, and so is any budget that is loose. The jitter note above still applies. Tests: `test/minutes-plan.test.mjs`, "[Pass 144] the average day may run 10% over".
+- **A change of length re-flows a piece already in progress (found in Pass 144's review, 2026-12-04; logged open, not fixed).** `daysToLearn` is re-derived
+  at every load and `computeTimeline` lays the whole plan out again from day 1, so when the length moves (this leeway shortened it; Pass 143's merge lengthened
+  it; any later change to the simulated learner or the price will move it again) a piece that was practised exactly as planned can show days as "behind": the
+  tasks those past days now hold are not the ones that were done on them. Measured with the simulated perfect learner on the real code: shortened by the
+  leeway (100 balanced at 45 minutes, 107 to 89 days; 100 easy at 30, 121 to 104; 200 balanced at 90, 102 to 94), 2 or 3 days behind after 10 days of
+  practice, 5 to 9 after 20, 17 to 28 after 40; lengthened (89 to 107 or 94, 94 to 102), 0 after 10 days, 1 to 3 after 20, 11 to 19 after 40. A reschedule
+  clears it: a marker at today (`planRescheduleForPieces`'s, the same shape as `handleReschedule`'s) brought every case back to 0 with the length
+  unchanged. Nothing is lost. The reschedule-marker floor does not help (it only keeps a length from shrinking below a reschedule's, and only once a marker
+  exists). Only a piece on review model 2 planned by minutes per day is affected, and only when a change of the app moves its length (the same piece
+  reloaded with the same app keeps its length). The length must stay a pure function of the structure (Pass 143's rule), so a fix cannot simply keep the
+  stored length; one possibility is an automatic reschedule at today when a load changes the length of a piece that has practice. Owner: the join pass
+  (Decisions.md, "The join rule and the min/day figure, decided"), which will move every such length again.
 - **Six months is the limit (the owner's, 2026-11-22): `MAX_MINUTES_PLAN_DAYS`, 183.** A budget that cannot be met inside it gets 183
   days and `fits: false`, and Settings (`ScheduleFields.jsx`) shows "This plan will not fit in 6 months at this pace" with the
   length it set. For a piece on model 2 the earlier "over 3 months" note is replaced by this one (its plans normally run past three

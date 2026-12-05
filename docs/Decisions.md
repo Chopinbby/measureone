@@ -4815,7 +4815,10 @@ minutes per day times 1.1 (`MINUTES_PLAN_LEEWAY`); it was strictly the minutes p
 fit in six months and fits at 182 days**; 60 balanced measures stay 126 days at every budget (the ladder's own shortest length) and a loose budget is unchanged. Not changed: what is shown as the
 person's minutes per day, the six-month limit, the search, the cache, or a piece on the earlier plan or planned by days. A re-break (leeway 0, 20%, or the band not applied) fails 3, 1 and 3 of the 42
 tests in `test/minutes-plan.test.mjs`. **Effect on stored data:** `daysToLearn` of a minutes piece on the updated plan is re-derived at every load, so such a piece gets its new length the next time it loads
-(and uploads once, as any changed piece does). No such piece is real yet (new pieces start on the earlier plan), so only test pieces move.
+(and uploads once, as any changed piece does). No real piece is known to be on it (new pieces start on the earlier plan, and Settings' "Update this piece's review plan" is the only
+way on), but that is not checked: since open sign-up anyone can press that button. *(Corrected 2026-12-04: this used to say "no such piece is real yet".)* **Found in Pass 144's review
+(2026-12-04): such a piece that is already in progress re-flows from day 1 when its length moves, and days practised as planned can read "behind" until a reschedule.** See the open item
+below and [`Algorithms.md`](Algorithms.md#minutes-plans-on-review-model-2-pass-143).
 
 **The join rule and the min/day figure, decided (2026-12-03).** *The min/day figure:* her word, "fix the m/day in a separate pass". It was started in its own
 session from `main` (branch `claude/xenodochial-wilson-08f939`) and is not built here. *The join rule:* her word, "I think i'd like my version". She had understood
@@ -4863,6 +4866,7 @@ her rule as stated.
 - The session handlers in `App.jsx`, because a neighbour's dates now move.
 - Undo: `reversePartnerCredits` must put the neighbour's dates back.
 - The learner in `lib/minutesPlan.js` and `test/review-sim-helper.mjs`, so minutes plan lengths will change.
+- A piece already in progress whose minutes-plan length that change moves: it re-flows from day 1 and can read "behind" (the open item below, found 2026-12-04). Decide first whether this pass protects it.
 - The recorded tests.
 
 **Open, found while building** (none blocks a later pass):
@@ -4870,6 +4874,12 @@ her rule as stated.
 - **The days-mode "min/day needed" figure** understates on either plan: decided 2026-12-03, fixed in its own pass (its own session), not here.
 - **The ladder editor's six boxes that do nothing on the updated plan: hidden (her word, 2026-12-01).** Closed. They come back on the earlier plan with the values she had.
 - **Strict average against 10% leeway for minutes plans: decided, 10% (her word, 2026-12-01).** Built after the Pass 144 commit, as its own change (`lib/minutesPlan.js`), see "The minutes plan's leeway" above. **The 117-against-126-day jitter and the first-load cost** (Pass 143's) were not looked at again: no new data.
+- **A minutes plan in progress re-flows when its length moves (found in Pass 144's review, 2026-12-04; not fixed).** A piece on the updated plan planned by minutes per day gets its
+  length re-derived at every load, and the whole plan is laid out again from day 1, so a change of the app that moves the length (the 10% leeway shortens it; Pass 143's merge
+  lengthened it) can make days practised exactly as planned read "behind": with a perfect learner, 2 to 28 days behind after 10 to 40 days of practice. Reschedule clears it (back to 0
+  in every case tried, the length unchanged) and nothing is lost. Only pieces on the updated plan and planned by minutes per day; none is known to be real. The length must stay a pure
+  function of the structure (Pass 143), so the fix is not "keep the stored length"; one possibility is an automatic reschedule at today when a load changes the length of a piece with
+  practice. Measurements: [`Algorithms.md`](Algorithms.md#minutes-plans-on-review-model-2-pass-143). Owner: the join pass, which will move every such length again.
 - **The plan as first drawn holds about a quarter of the real minutes** (above): relevant to Tier 13's finish forecast (Pass 147). Owner: Pass 147.
 - **The grid's learner is perfect.** No Partial passes, no missed days; the joint test covers one Partial pass and a break before a reschedule, not their effect on a whole plan.
 - **Hand checks are hers:** a fresh piece from an empty screen, a phone and Safari, and the join and Focus block wording on a real device. Not done by Pass 144.

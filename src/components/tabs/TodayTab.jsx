@@ -20,7 +20,7 @@ import { computeDueReviews, totalDueMinutes, mergeLiveDueReviews } from "../../l
 import { isInterleaveEligible } from "../../lib/ladder";
 import { isInRevival, getRevivalTargetBPM, computeTempoLadder, computeComboEscalations } from "../../lib/revival";
 import { isManualConfidence } from "../../lib/confidence";
-import { isPlanActuallyComplete, computeScheduleStatus, classifyDayCompletion, focusSpotGate, isReviewModelV2 } from "../../lib/scheduling";
+import { isPlanActuallyComplete, computeScheduleStatus, classifyDayCompletion, focusSpotGate, isReviewModelV2, reviewPriceShare } from "../../lib/scheduling";
 import { elapsedDay as computeElapsedDay, todayISODate, formatMinutes, formatRange, hasPendingProvisionalSession } from "../../lib/utils";
 
 // Pass 91 (experimental v1) — every practice chunk's unresolved focus spots,
@@ -116,6 +116,7 @@ function DueReviewPanel({ piece, dueItems, day, onLogSession, onUnlogSession, on
             chunk={chunk}
             role="review"
             returnForm={form ? { form, partnerIds, formChunk } : undefined}
+            priceShare={reviewPriceShare(piece)}
             piece={piece}
             day={day}
             onLogSession={onLogSession}

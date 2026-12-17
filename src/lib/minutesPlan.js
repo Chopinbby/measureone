@@ -15,9 +15,10 @@
 // AVERAGE time of those practice days is no more than the budget plus a 10%
 // leeway (MINUTES_PLAN_LEEWAY, below). A search finds
 // the shortest such length. Nothing here is a second formula for how long a chunk
-// takes: it reads the schedule's own price (`effort * EFFORT_TO_MIN`, and
-// `runThroughPrice` for a run-through), so a change to that price (a different
-// EFFORT_TO_MIN, a later pass) moves every length by itself at the next load.
+// takes: it reads the schedule's own price (`effort * EFFORT_TO_MIN`, a review at
+// `reviewPriceShare(piece)` of that, and `runThroughPrice` for a run-through), so a change
+// to that price (a different EFFORT_TO_MIN or review share, a later pass) moves every
+// length by itself at the next load.
 //
 // Rules this file keeps (each has a test):
 //  - It is a pure function of the piece's STRUCTURE (measures, difficulty, chunking,
@@ -36,6 +37,7 @@ import {
   ladderContextFor,
   tier1DoneAfterSession,
   isReviewModelV2,
+  reviewPriceShare,
   reconcileMinutesPerDaySchedule,
 } from "./scheduling";
 import { computeLadderAdvance, withDueByDate, isPieceLearned } from "./ladder";
@@ -188,6 +190,9 @@ export function playMinutesPlan(structure, days) {
 function playPlan(start, days, { untilLearned }) {
   let p = start;
   const modelTwo = isReviewModelV2(p);
+  // The review price pass: a review costs this share of the learning price, as the timeline and
+  // the due list price it (1 on today's plan, 0.7 on model 2).
+  const reviewShare = reviewPriceShare(p);
   const minutes = [];
   const rows = [];
   let learnedDay = null;
@@ -213,11 +218,12 @@ function playPlan(start, days, { untilLearned }) {
       if (modelTwo && isReview && isReturnDue(p.progress[id], date)) {
         // A return takes a form and is priced at that form's own measures (Pass 141).
         const f = nextReviewForm(byId[id], chunkSet, p.progress);
-        total += f.formChunk.effort * EFFORT_TO_MIN;
+        total += f.formChunk.effort * EFFORT_TO_MIN * reviewShare;
         p = logFullPass(p, chunkSet, id, d, date, f.form, f.partnerIds);
         continue;
       }
-      total += byId[id].effort * EFFORT_TO_MIN;
+      // The next-day touch is a review too (a Tier 1 review before the first return).
+      total += byId[id].effort * EFFORT_TO_MIN * (isReview ? reviewShare : 1);
       p = logFullPass(p, chunkSet, id, d, date, null, null);
     }
     minutes.push(total);

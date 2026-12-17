@@ -13,7 +13,7 @@ import { getEffectiveTimeline, withLiveReviewStatus, ladderContextFor, tier1Done
 import { computeLadderAdvance, withDueByDate, dueBySnapshot } from "../src/lib/ladder.js";
 import { computeDueReviews, mergeLiveDueReviews } from "../src/lib/maintenance.js";
 import { mergeLadderConfig } from "../src/lib/storage.js";
-import { EFFORT_TO_MIN } from "../src/lib/constants.js";
+import { EFFORT_TO_MIN, REVIEW_PRICE_SHARE } from "../src/lib/constants.js";
 import { addDaysISO } from "../src/lib/utils.js";
 import { nextReviewForm, prepareReturn, contextForForm, isReturnDue } from "../src/lib/reviewForms.js";
 
@@ -143,10 +143,13 @@ export function dayAsTheAppSeesIt(p, d, chunkSet = generateAllChunks(p)) {
 }
 
 // Runs plan days 1..throughDay. Each practice day the learner does every task on
-// the list and logs each as a Full pass. `price` scales what a review costs
-// (1 is the app's own price: a review costs what learning the chunk costs).
+// the list and logs each as a Full pass. `price` scales what a review costs; left out it
+// is the app's own price (the review price pass, 2026-12): REVIEW_PRICE_SHARE of learning
+// on review model 2, the full learning price for a piece on today's plan. It is restated
+// here, not read from `reviewPriceShare`, so a drift between the two fails a test.
 // Returns the piece after the run and one row per day.
-export function runPlan(piece, { throughDay, price = 1, afterDay = null } = {}) {
+export function runPlan(piece, { throughDay, price = null, afterDay = null } = {}) {
+  if (price == null) price = isReviewModelV2(piece) ? REVIEW_PRICE_SHARE : 1;
   let p = piece;
   const rows = [];
   for (let d = 1; d <= throughDay; d++) {

@@ -48,6 +48,12 @@ export function ChecklistItem({
   // historical card). A join or combo is played over `formChunk`'s measures and
   // logged against THIS chunk, tagged with its form and the neighbours it covers.
   returnForm,
+  // The review price pass (review model 2): what a review costs against learning,
+  // `reviewPriceShare(piece)` (0.7), passed ONLY by a live review card (DayChecklist's review
+  // cards, TodayTab's due list). Never inferred from `role`: a revival card also has role
+  // "review" and is priced by the revival plan at the full price, and a learning card must
+  // stay at 1. Moves the planned time shown here and the timer reminder together.
+  priceShare = 1,
   // Historical mode (DayChecklist's record-of-what-was-done cards, added
   // when this item's own live schedule slot has since moved elsewhere —
   // see findHistoricalItemsForDay, lib/history.js): read-only, no
@@ -118,7 +124,7 @@ export function ChecklistItem({
   // estimate is shown rather than an invented one.
   // Pass 141: a join or combo is priced and timed at its own measures.
   const formChunk = returnForm && returnForm.form !== "chunk" && returnForm.formChunk ? returnForm.formChunk : chunk;
-  const plannedMinutes = plannedMinutesFor(formChunk);
+  const plannedMinutes = plannedMinutesFor(formChunk, priceShare);
   const spentTodaySeconds = secondsSpentIn(sessionsToday);
   // Pass 145 — "your pace": an estimate learned from this person's own timed sessions
   // (lib/pace.js), shown beside the planned time before anything is logged on the card today.
@@ -231,7 +237,7 @@ export function ChecklistItem({
   // correct together automatically.
   const canLog = hasRepsDraft && hasBpmDraft && !isPaused;
   // Pass 145 — off when this device's "Timer reminder" switch is off (Settings, Practice cards).
-  const alertMinutes = cardPrefs.timerReminder ? timerAlertMinutes(formChunk) : null;
+  const alertMinutes = cardPrefs.timerReminder ? timerAlertMinutes(formChunk, priceShare) : null;
   useEffect(() => {
     if (alertMinutes != null && timerAlert === "idle" && timerRunning && durationSeconds >= alertMinutes * 60) setTimerAlert("shown");
   }, [timerAlert, timerRunning, durationSeconds, alertMinutes]);

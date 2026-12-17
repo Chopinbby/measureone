@@ -1,7 +1,7 @@
 import { EFFORT_TO_MIN } from "./constants";
 import { daysBetweenInclusive } from "./utils";
 import { isInRevival } from "./revival";
-import { isReviewModelV2, reviewWindowStatus, reviewPriorityParts, compareReviewPriority } from "./scheduling";
+import { isReviewModelV2, reviewPriceShare, reviewWindowStatus, reviewPriorityParts, compareReviewPriority } from "./scheduling";
 import { nextReviewForm, completeChunkSet } from "./reviewForms";
 
 /* ------------------------------------------------------------------ */
@@ -32,13 +32,16 @@ const reviewModelTwo = (piece) => isReviewModelV2(piece);
 // transition or combo whose measures are played), and its `minutes` become the
 // form's own price: a join's first appearance is a review, not new material.
 // Every other piece's items are left exactly as they were.
+// The review price pass: on this plan a review costs `reviewPriceShare(piece)` (0.7) of the
+// learning price, the same share computeTimeline's `reviewEffortOf` applies, so the due list
+// and a plan day agree on what a review takes.
 function addReturnForm(item, piece, chunkSet, chunk) {
   if (!reviewModelTwo(piece) || chunk.kind !== "section") return;
   const f = nextReviewForm(chunk, chunkSet, piece.progress || {});
   item.form = f.form;
   item.partnerIds = f.partnerIds;
   item.formChunk = f.formChunk;
-  item.minutes = Math.round((f.formChunk.effort || chunk.effort || 1) * EFFORT_TO_MIN);
+  item.minutes = Math.round((f.formChunk.effort || chunk.effort || 1) * EFFORT_TO_MIN * reviewPriceShare(piece));
 }
 
 // Strictly "due as of asOfDate" — a chunk due tomorrow is not due here;
@@ -93,7 +96,7 @@ export function computeDueReviews(piece, chunkSet, asOfDate) {
       stage: entry.stage || "stabilizing",
       // 0 on the day it comes due, 1 the next day, and so on.
       daysOverdue: daysBetweenInclusive(entry.nextDueDate, asOfDate) - 1,
-      minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN),
+      minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN * reviewPriceShare(piece)),
     };
     addReturnForm(item, piece, chunkSet, chunk);
     // Pass 140 (review model 2, a base chunk with a window): `dueDate` is the
@@ -159,7 +162,7 @@ export function computeDueOnDate(piece, chunkSet, date) {
       chunk,
       dueDate: entry.nextDueDate,
       stage: entry.stage || "stabilizing",
-      minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN),
+      minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN * reviewPriceShare(piece)),
     };
     addReturnForm(item, piece, chunkSet, chunk);
     // Pass 140: on the new review plan this is the day the review's window
@@ -201,7 +204,8 @@ export function totalDueMinutes(dueItems) {
 // Folds each extra item's own `minutes` into day.minutes too — safe to add
 // directly (not double-priced) because computeTimeline's minutesFor and
 // computeDueReviews both cost a review at chunk.effort * EFFORT_TO_MIN, the
-// same rate as introducing the chunk fresh. (Before the difficulty-based
+// same rate as introducing the chunk fresh (times reviewPriceShare(piece) on review
+// model 2: both apply it). (Before the difficulty-based
 // review pricing follow-up, minutesFor priced a review at a flat 3 minutes
 // regardless of the chunk — merging minutes then would have mixed two
 // disagreeing estimates, so only the id list merged. Now that both sides

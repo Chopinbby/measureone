@@ -1,5 +1,5 @@
 import { clamp, daysBetweenInclusive, addDaysISO, todayISODate, elapsedDay, getCurrentDay, loggedSessions, isoDateFromEpoch } from "./utils";
-import { EFFORT_TO_MIN, LIBERAL_FACTOR, REVIEW_OFFSETS, MIN_PRACTICE_DAYS_PER_WEEK, MAX_PRACTICE_DAYS_PER_WEEK } from "./constants";
+import { EFFORT_TO_MIN, REVIEW_PRICE_SHARE, LIBERAL_FACTOR, REVIEW_OFFSETS, MIN_PRACTICE_DAYS_PER_WEEK, MAX_PRACTICE_DAYS_PER_WEEK } from "./constants";
 import { generateAllChunks } from "./chunking";
 import { sessionOutcome, formatLadderStatus } from "./confidence";
 import { isInRevival } from "./revival";
@@ -373,8 +373,14 @@ export const TIMER_ALERT_FLOOR_MINUTES = 5;
 // Minutes into a running timer at which a card's alert shows: its planned
 // time, held to at least TIMER_ALERT_FLOOR_MINUTES. null for a card the plan
 // puts no price on (a section run-through), which never alerts.
-export function timerAlertMinutes(chunk) {
-  const planned = plannedMinutesFor(chunk);
+//
+// `share` is what a review costs against learning (`reviewPriceShare(piece)`; the review
+// price pass, 2026-12): the card passes it for a live review card of a piece on review model 2,
+// so the alert follows the planned time the card shows. The floor is applied AFTER the
+// share, so a short review still waits 5 minutes. Left out it is 1: a learning card, a
+// join's or combo's own price, a piece on today's plan.
+export function timerAlertMinutes(chunk, share = 1) {
+  const planned = plannedMinutesFor(chunk, share);
   return planned == null ? null : Math.max(TIMER_ALERT_FLOOR_MINUTES, planned);
 }
 
@@ -389,6 +395,19 @@ export function timerAlertMinutes(chunk) {
 export const REVIEW_MODEL_V2 = 2;
 export function isReviewModelV2(piece) {
   return !!piece && piece.reviewModel === REVIEW_MODEL_V2;
+}
+
+// What a review costs against learning the same chunk (the review price pass, the owner's
+// word 2026-12-05): REVIEW_PRICE_SHARE (0.7) on review model 2, exactly 1 for every other
+// piece, so a piece on today's plan prices a review as it always has (x * 1 is x). This is the
+// ONE place that decides it. The five readers of a review's price go through it and must keep
+// agreeing: computeTimeline's `reviewEffortOf`, computeDueReviews / computeDueOnDate
+// (lib/maintenance.js), the minutes plan's simulated learner (lib/minutesPlan.js),
+// test/review-sim-helper.mjs, and the practice card (`plannedMinutesFor` / `timerAlertMinutes`,
+// handed the share by DayChecklist and TodayTab's due list). test/review-price.test.mjs fails
+// when one of them stops agreeing with the others.
+export function reviewPriceShare(piece) {
+  return isReviewModelV2(piece) ? REVIEW_PRICE_SHARE : 1;
 }
 
 // The calendar date a logged session happened on. Sessions saved before
@@ -745,7 +764,8 @@ export function computeTimeline(piece, chunkSet, options = {}) {
   // transitions + combos) is already fully generated on chunkSet by this
   // point, so nothing here depends on introducedDay/placement being final.
   const chunkById = Object.fromEntries(all.map((c) => [c.id, c]));
-  // A review is priced the same as introducing the chunk fresh —
+  // A review is priced the same as introducing the chunk fresh (on today's plan; on
+  // review model 2 it is REVIEW_PRICE_SHARE of that, see `reviewShare` below) —
   // chunk.effort * EFFORT_TO_MIN, same formula for all three roles, and the
   // same rate computeDueReviews (lib/maintenance.js) already uses for its
   // live due-review estimate. Previously reviewMin used a flat 3
@@ -761,11 +781,15 @@ export function computeTimeline(piece, chunkSet, options = {}) {
   // (lib/reviewForms.js), once per chunk per recompute. A touch (before the first
   // return) is a plain chunk return, which is what the rotation starts with.
   // Every other piece prices a review at the chunk's effort, as before.
+  // Review price pass: on model 2 every review (a return in its form, or the next-day
+  // touch) costs `reviewShare` of the learning price (0.7); `reviewShare` is exactly 1 for
+  // every other piece, which keeps today's plan byte-identical.
+  const reviewShare = reviewPriceShare(piece);
   const reviewEffortCache = {};
   const reviewEffortOf = (id) => {
     const c = chunkById[id];
-    if (!reviewModelV2 || !c || c.kind !== "section") return c.effort;
-    if (!(id in reviewEffortCache)) reviewEffortCache[id] = nextReturnEffort(c, chunkSet, piece.progress);
+    if (!reviewModelV2 || !c || c.kind !== "section") return c.effort * reviewShare;
+    if (!(id in reviewEffortCache)) reviewEffortCache[id] = nextReturnEffort(c, chunkSet, piece.progress) * reviewShare;
     return reviewEffortCache[id];
   };
   const minutesFor = (d) => {

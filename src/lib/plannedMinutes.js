@@ -27,10 +27,17 @@ import { isValidFeel } from "./runThrough";
 // Display only: nothing here changes how days are planned or priced, and nothing
 // reads a card's logged time back into a schedule (Pass 145 owns any learned
 // estimate).
-export function plannedMinutesFor(chunk) {
+//
+// `share` is what a review costs against learning (`reviewPriceShare(piece)`, lib/scheduling.js:
+// 0.7 on review model 2, the review price pass, 2026-12). A LIVE review card of such a piece
+// passes it (ChecklistItem's `priceShare`, handed down by DayChecklist and TodayTab's due list);
+// every other card leaves it out, so a learning card, a revival card (which reuses role
+// "review" but is priced by its own plan) and a piece on today's plan read what they always did.
+// The share is a parameter and never inferred from a card's role for exactly that reason.
+export function plannedMinutesFor(chunk, share = 1) {
   const effort = chunk ? Number(chunk.effort) : NaN;
   if (!Number.isFinite(effort) || effort <= 0) return null;
-  return Math.round(effort * EFFORT_TO_MIN);
+  return Math.round(effort * EFFORT_TO_MIN * share);
 }
 
 // Before logging, beside the timer.

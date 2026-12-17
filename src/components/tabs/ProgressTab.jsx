@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { Sparkline } from "../Sparkline";
 import { NumberInput } from "../NumberInput";
 import { computePracticeHistory, computeIntroductionProgress } from "../../lib/history";
@@ -13,9 +14,15 @@ import {
   isManualOverallConfidence,
 } from "../../lib/confidence";
 import { sectionLabel, weightedDifficultyFromArray } from "../../lib/chunking";
+import { describePace, PACE_MIN_CHUNKS } from "../../lib/pace";
+import { PracticeCardsContext } from "../PracticeCardsContext";
 
 export function ProgressTab({ piece, chunks, timeline, currentDay, onViewAllPieces, onSetOverallConfidence }) {
   const practiceChunks = chunks.filter((c) => c.kind === "section");
+  // Pass 145 — "Your pace": what the cards' "your pace" figures rest on, across every piece.
+  // Display only (lib/pace.js).
+  const { pace: paceModel } = useContext(PracticeCardsContext);
+  const paceRows = describePace(paceModel);
 
   // #1 Rolling-window consistency — not a streak: a plain fraction of the
   // last N days with any logged activity, no "best ever" shown alongside it.
@@ -329,6 +336,35 @@ export function ProgressTab({ piece, chunks, timeline, currentDay, onViewAllPiec
               <span><i className="dot" style={{ background: "var(--ink-faint)" }} />Estimated</span>
               <span><i className="dot" style={{ background: "var(--accent)" }} />Actual</span>
             </div>
+          </>
+        )}
+      </div>
+
+      <div className="panel">
+        <h3>Your pace</h3>
+        {paceRows.length === 0 ? (
+          <p className="wizard-hint" style={{ margin: 0 }}>
+            Time a chunk with its card's timer and log a Full pass, and your own pace starts to show here. Cards then add a
+            "your pace" estimate beside the planned time.
+          </p>
+        ) : (
+          <>
+            <p className="wizard-hint" style={{ marginTop: 0 }}>
+              Learned from the timed sessions of all your pieces, by difficulty. It leans on the app's own figures until more
+              chunks are timed, and changes nothing in your plan.
+            </p>
+            {paceRows.map((row) => (
+              <p key={row.label} style={{ margin: "0 0 8px", fontSize: 14 }}>
+                <b>{DIFFICULTY_META[row.label].label}</b>: {row.chunks} chunk{row.chunks === 1 ? "" : "s"} timed.{" "}
+                {row.enough
+                  ? row.learningFactor === 1
+                    ? "Learning takes you about as long as planned."
+                    : `Learning takes you about ${row.learningFactor} times the planned time.`
+                  : `A chunk you haven't passed yet gets an estimate once ${PACE_MIN_CHUNKS} are timed.`}{" "}
+                A first review takes about {row.firstReviewPercent}% of your learning time
+                {row.reviewChunks > 0 ? ` (from ${row.reviewChunks} chunk${row.reviewChunks === 1 ? "" : "s"})` : ""}.
+              </p>
+            ))}
           </>
         )}
       </div>

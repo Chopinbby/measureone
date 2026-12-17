@@ -4289,7 +4289,7 @@ answer the four questions one by one, so any of them can be reversed):
   session is undone that way still reads as touched. Same limit as every other ladder field.
 - *The alert inherits the plan's own estimate* (`EFFORT_TO_MIN`, hand-picked: Research.md), so it is only as good as the planned time.
   **Owner: Pass 145** (learned estimates, and a price for a section run-through, which `plannedMinutesFor` leaves `null`; Pass 142 priced only the
-  whole-piece run-through and left this one).
+  whole-piece run-through and left this one). **Pass 145 built the learned estimate (display only, [Pass 145 build](#your-own-pace-pass-145-build-2026-12-06)); a section run-through still has no price.**
 
 ### Review model, Pass 139 build (2026-11-17)
 
@@ -4956,6 +4956,54 @@ recommendations. No backlog card covered it, so the number is the next free one 
 - **The join pass** (her version, decided 2026-12-03) will move the updated plan's figure by itself. That is expected, and nothing is stored.
 - **Cost:** one simulation per change of date, practice days a week or structure, remembered after. On a Mac it took 8 to 250 ms for 60 to 400
   measures. Not timed on a phone.
+- **Not seen:** a phone, Safari, a real piece of hers.
+
+### Your own pace, Pass 145 build (2026-12-06)
+
+**Built:** `lib/pace.js` (the figures, the card's estimate, the Progress rows), `lib/cardPrefs.js` (two per-device switches), `components/PracticeCardsContext.js`,
+a "Practice cards" panel on the Settings landing page, a "your pace" line on `ChecklistItem`, a "Your pace" panel on Progress, and an `interleaved: true` mark on
+a logged Interleaved turn. Display only: nothing that plans reads it ([Algorithms.md](Algorithms.md#your-own-pace-pass-145)).
+
+**Her decisions (2026-12-05).** Keep "planned about N min" and add "your pace: about M min" only with enough history; a Settings panel named **Practice cards**
+holding an on/off switch for the timer reminder, covering all pieces, kept per device, on by default; no reminder on a section run-through (it has none); a second
+switch she added, "Show technique on Daily Practice" (Daily Practice only: Master Agenda and the Technique page unchanged); **review share starts at 0.7**; lowering the
+PLANNED review price is its own later pass (a session was started for it the same day); and **two logs of one chunk on one day are averaged if they ended in two
+different passes, added if they are part of completing one pass.** The "go" to build came after she saw the formulas.
+
+**No "time left" (her word, 2026-12-07, before anything was committed).** As first built, a chunk started on an earlier day read "your pace: about N min left"
+(the whole estimate minus the minutes spent, never below one first review). Her words: "Dont' show 'n min left' becuase this is still an estimate that could
+change drastically." Removed: a started chunk now reads the same whole figure as an untouched one, the same way "planned about N min" does. Showing nothing on a
+started chunk was the other way to read it; I took the smaller change and told her.
+
+**My readings, for her to overrule.** "Pass" is a Full pass. Attempts after a day's last Full pass are left out. A day with no Full pass adds everything. The
+switch place for technique (she did not choose between the Settings panel and a Hide button on the panel itself; I took the panel). **I told her section
+run-throughs "get the pace line but no reminder": wrong.** They have no price and no size, so they get neither; correcting it here and in the hand-off.
+
+**Choices made while building.**
+- **History is every piece's together** (the card on the backlog says so), by difficulty label; a chunk's own time is its own piece's. Chunks whose ids no
+  longer exist (a piece edit regenerated them) are not read.
+- **An untimed attempt on the way to a Full pass drops that whole stretch,** not just the attempt: the other choice reads a total with a hole in it as a short one.
+- **A context, not props.** Six places render a `ChecklistItem` (TodayTab's due list and two more, DayChecklist's three); `PracticeCardsContext` carries the pace
+  and the switches, so a call site cannot forget them. Defaults: everything on, no pace, so a card outside the provider behaves as before.
+- **Interleaved is marked, not guessed.** The one gap was an Interleaved Full pass (logged straight, no `provisional` key). Adding `interleaved: true` to a
+  logged turn (conditional spread: no key on any other session, no fingerprint of an existing piece moves) closes it for new practice. Old ones count.
+- **The switches are not in the account.** Own localStorage key `measureone-card-prefs`, only what differs from "on" is stored, nothing for a device that never
+  changed one. Not a piece field, so no merge part, no fingerprint, no upload.
+- **The technique switch hides the panel on Daily Practice only,** and the day's "includes N technique" total on Master Agenda is unchanged: technique stays
+  out of every schedule path.
+
+**Checks.** 52 new tests (`test/pace.test.mjs`, `test/card-prefs.test.mjs`); 10 deliberate breakages in `lib/pace.js` and one import of it into `scheduling.js`, each
+caught. Seen in a browser on a seeded test piece (an isolated pane, never her real data): the pace line on a new chunk, a started chunk and a
+passed chunk; both switches (timer note shown at 31 minutes with the switch on, absent with it off; technique panel gone on Daily Practice and present on Master
+Agenda); the Progress panel; an Interleaved turn saved with `interleaved: true` and no other session carrying it.
+
+**Left open.**
+- **No estimate for a section run-through.** It has no effort. A pace for it could come from its own earlier run-throughs; not built.
+- **A Full pass logged before a plan edit moved a chunk's measures** is read as that chunk's. Rare; not handled.
+- **The cap needs 5 timed attempts of a difficulty** to take a typical one from, so the first few chunks are uncapped.
+- **The review price is still the learning price in the schedule** (the cards' "planned" for a review), until the later pass lowers it to 0.7.
+- **The Interleaved Full pass before this pass counts** (indistinguishable).
+- **`App.jsx`'s wiring and the cards have no automated test;** the functions they call do, and the source contract for the marker is grepped.
 - **Not seen:** a phone, Safari, a real piece of hers.
 
 ## UX

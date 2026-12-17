@@ -48,6 +48,10 @@ function scheduleSummary(piece) {
 }
 
 export function SettingsTab({
+  // Pass 145: the "Practice cards" switches, this device only (lib/cardPrefs.js). Nothing is
+  // shown unless the app passes the handler.
+  cardPrefs = { timerReminder: true, techniqueOnDaily: true },
+  onSetCardPref,
   piece,
   chunkSet,
   timeline,
@@ -204,6 +208,43 @@ export function SettingsTab({
             <Plus size={14} /> Add new piece
           </button>
         </div>
+        {/* Pass 145: two switches about what Daily Practice shows. Both are on by default, apply
+            to every piece, and are kept on this device only (lib/cardPrefs.js): never in a
+            piece, a backup or the account. Nothing here changes any plan. */}
+        {onSetCardPref && (
+          <div className="panel">
+            <h3>Practice cards</h3>
+            <p className="wizard-hint" style={{ marginBottom: 12 }}>
+              What Daily Practice shows on a card. These choices apply to every piece and are kept on this device only.
+            </p>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 500, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={cardPrefs.timerReminder}
+                onChange={(e) => onSetCardPref("timerReminder", e.target.checked)}
+              />
+              Timer reminder
+            </label>
+            <p className="wizard-hint" style={{ margin: "6px 0 14px", fontSize: 13 }}>
+              {cardPrefs.timerReminder
+                ? "On: when a card's timer runs past the time the card is planned for (never sooner than 5 minutes), a short note says so and offers to add a focus spot. It changes nothing about how the session counts. Section run-throughs never show it."
+                : "Off: a card's timer never shows the note, however long it runs."}
+            </p>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 500, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={cardPrefs.techniqueOnDaily}
+                onChange={(e) => onSetCardPref("techniqueOnDaily", e.target.checked)}
+              />
+              Show technique on Daily Practice
+            </label>
+            <p className="wizard-hint" style={{ margin: "6px 0 0", fontSize: 13 }}>
+              {cardPrefs.techniqueOnDaily
+                ? "On: today's technique list shows on Daily Practice."
+                : "Off: today's technique list is hidden on Daily Practice. It still shows on Master Agenda and on the Technique page, and no plan changes."}
+            </p>
+          </div>
+        )}
         <div className="panel">
           <h3>Backup & restore</h3>
           <p className="wizard-hint" style={{ marginBottom: 12 }}>

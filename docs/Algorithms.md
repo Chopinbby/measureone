@@ -2424,7 +2424,7 @@ misclassify with no trace).
 ## Time on a practice card (Pass 137)
 
 Display only. Nothing here changes how days are planned or priced, and nothing reads a card's
-logged time back into a schedule (a learned estimate is Pass 145's, and a later pass's to settle).
+logged time back into a schedule (the learned estimate is Pass 145's: [Your own pace](#your-own-pace-pass-145); using it in a plan is Pass 148's to settle).
 
 **The price.** `plannedMinutesFor(chunk)` (`lib/plannedMinutes.js`) is the chunk's `effort` times
 `EFFORT_TO_MIN`, rounded to a whole minute. It is the same conversion the schedule and the due-reviews
@@ -2469,6 +2469,53 @@ finished loses it, as the practice cards' always have.
   the completion that wins; `uncompleteTask` clears it with the tempo. `normalizeDayList` keeps it only on a done
   task and never materializes a null, so no existing library changes fingerprint. Today's list is replaced each
   day, so the seconds are kept for that day only. Technique stays out of every schedule path: nothing reads them.
+
+## Your own pace (Pass 145)
+
+**Display only.** A time estimate learned from the person's own timed sessions, shown on a practice card ("your pace: about 36 min" beside "planned
+about 30 min") and in a "Your pace" panel on Progress. **Nothing that plans, schedules or judges reads it:** no schedule, behind-schedule count,
+reschedule, minutes plan, ladder, confidence or revival (`test/pace.test.mjs` fails if `scheduling.js`, `maintenance.js`, `minutesPlan.js`, `ladder.js`,
+`reviewForms.js`, `confidence.js`, `revival.js`, `storage.js`, `pieceMerge.js`, `accountSync.js` or `technique.js` imports `lib/pace.js`). Using it inside a
+plan is Pass 148's question, opt-in, at create or Reschedule only. It is **derived** from the logged sessions on every change and never stored, so there
+is nothing to sync, merge or back up; a deleted piece takes its share of the history with it. Everything is in `lib/pace.js`.
+
+**What it measures**, for each base practice chunk (never a transition, a combo, a join or a section run-through, which have no pace):
+- **Learning time:** the timed minutes up to and including its first Full pass.
+- **Review time:** the timed minutes of each later practice day (review 1, 2, 3 ...; the sixth stands for every later one).
+- **Size** is the chunk's `effort` (measures x average difficulty x repeat discount), the same number the schedule prices at `effort x EFFORT_TO_MIN` (2.5).
+
+**Two logs of one chunk on one day (the owner's rule, 2026-12-05).** Attempts are added up until each Full pass: a Partial pass of 10 minutes then a Full
+pass of 6 is ONE pass that took 16. A day with two or more Full passes takes the AVERAGE of them (Full 6 then Full 4 reads 5; Partial 10, Full 6, Full 4
+reads (16 + 4) / 2 = 10). Attempts after the day's last Full pass are left out (Full 6 then Partial 4 reads 6: **a reading the owner has not ruled on**).
+A day with no Full pass adds everything. Days before the first Full pass are added to the learning time. "Pass" means a Full pass (`outcome: "pass"`).
+
+**Left out:** a skipped or unconfirmed (provisional) attempt; **anything from Interleaved practice** (a turn there is set by the rotation clock, not by how
+long the chunk took): recognised by `provisional: false` (a confirmed one), or by `interleaved: true`, which `InterleavePanel` now sends and
+`handleLogSession` writes on a logged turn only (an Interleaved Full pass logged BEFORE Pass 145 cannot be told from an ordinary one and counts); a join or a
+combo (`form` other than "chunk": played over other measures); and any stretch where an attempt that counts has no timer time (a total with a hole in it
+would read short, so the chunk's learning time is not used at all). One attempt is capped at 3 times the typical attempt of its difficulty, once there are
+5 timed attempts of that difficulty to take a typical one from, so a forgotten timer cannot skew a figure.
+
+**How much it is trusted.** By difficulty label (Workable, Challenging, Difficult), n = the chunks timed to a Full pass; **trust = n / (n + 10)** (0 chunks
+0, 5 a third, 10 a half, 50 83%). Then:
+- **rate used** (minutes per size point) = trust x (the median of learning minutes / size) + (1 - trust) x 2.5
+- **share used** for review k = trust_k x (the median of review k minutes / learning minutes) + (1 - trust_k) x **0.7**, where trust_k counts the chunks
+  that have reached review k. 0.7 is the owner's starting guess for how long a review takes against learning (2026-12-05; her first words were "1/2 to 1/3
+  less"). Each review number learns its own share. The schedule still prices a review at the full learning price: lowering that is a separate pass.
+
+**The card.** Shown only before anything is logged on it today, only for a base practice chunk's own turn (not a join or a combo, not a historical card):
+- a chunk that has **not passed yet:** `effort x rate used`, once 3 chunks of its difficulty have been timed (`PACE_MIN_CHUNKS`). A chunk started on an
+  earlier day shows that same whole figure: there is deliberately **no "time left"** (the owner, 2026-12-07, because it is still an estimate that could change
+  drastically);
+- a chunk that **has passed:** its OWN learning time x the share used for the review it is on ("your pace: about 25 min"). One Full pass of its own is enough, so a
+  wrongly rated chunk corrects itself the moment it has been learned once.
+Whole minutes, never below 1. No colour and no wording that judges. A section run-through has no price and gets neither a planned time nor a pace line.
+
+**Progress.** "Your pace" says, for each difficulty with timed chunks, how many were timed, learning against the plan's own time (`rate used / 2.5`, "about 1.05
+times the planned time") and the first review's share. It rests on every piece's history, and says so.
+
+**The timer reminder switch.** Settings' "Practice cards" panel has a per-device switch (`lib/cardPrefs.js`) for the Pass 138 timer note; off, `ChecklistItem`
+passes no alert minutes. A section run-through never has one either way. Details of the panel: [User-Flows.md](User-Flows.md#23-your-own-pace-and-the-practice-cards-switches-pass-145).
 
 ## Review model v2 (planned)
 

@@ -187,6 +187,9 @@ import { stampChangedSettings, pieceWithChange } from "./lib/settingTimes";
 import { stampChangedTechnique } from "./lib/techniqueMerge";
 import { deletionsElsewhere, deletedForPerson, recentlyDeletedList } from "./lib/recentlyDeleted";
 import { buildRunThroughSession } from "./lib/plannedMinutes";
+import { buildPaceModel } from "./lib/pace";
+import { readCardPrefs, writeCardPrefs, withCardPref } from "./lib/cardPrefs";
+import { PracticeCardsContext } from "./components/PracticeCardsContext";
 import { NEW_ADDRESS, NEW_ADDRESS_URL, movedNote } from "./lib/address";
 import { ReportProblemLink } from "./components/ReportProblemLink";
 import { CONTACT_ADDRESS } from "./lib/reportProblem";
@@ -547,6 +550,19 @@ export default function App() {
   // failure, and vice versa; the banner shows while either is set.
   const [technique, setTechnique] = useState(null);
   const [techniqueStorageError, setTechniqueStorageError] = useState(false);
+  // Pass 145: the "Practice cards" switches (lib/cardPrefs.js) and the pace model. The switches
+  // live in this device's own storage key: never in a piece, never uploaded, never merged, so
+  // nothing here goes through updatePiece/setPieces. The pace is DERIVED from every piece's
+  // logged sessions on each change (lib/pace.js caches per piece object), never stored. Display
+  // only: no schedule path reads either (a test fails if one imports lib/pace.js).
+  const [cardPrefs, setCardPrefs] = useState(() => readCardPrefs(typeof localStorage !== "undefined" ? localStorage : null));
+  const handleSetCardPref = (key, value) => {
+    const next = withCardPref(cardPrefs, key, value);
+    setCardPrefs(next);
+    writeCardPrefs(localStorage, next);
+  };
+  const paceModel = useMemo(() => buildPaceModel(pieces), [pieces]);
+  const practiceCards = useMemo(() => ({ prefs: cardPrefs, pace: paceModel }), [cardPrefs, paceModel]);
   // "Today" for the technique list only. Nothing app-wide ticks the date
   // while the app is open, so this has its own trigger (focus/visibility
   // plus a slow interval, below). Other screens' "today" is untouched.
@@ -3084,7 +3100,7 @@ export default function App() {
   // eventually wants — that needs Tier 1/Tier 2 scheduling, a later,
   // explicitly deferred pass.
   const handleLogSession = (chunkId, day, sessionInput) => {
-    const { cleanReps, bpm, outcome, durationSeconds, targetBPM, suggestedStartingBPM, skipped, provisional, form: sentForm, partnerIds: sentPartnerIds } = sessionInput;
+    const { cleanReps, bpm, outcome, durationSeconds, targetBPM, suggestedStartingBPM, skipped, provisional, interleaved, form: sentForm, partnerIds: sentPartnerIds } = sessionInput;
     updatePiece((p) => {
       const progress = { ...p.progress };
       const prevEntry = progress[chunkId] || { doneDays: [] };
@@ -3217,7 +3233,10 @@ export default function App() {
       };
       const sessions = [
         ...(prevEntry.sessions || []),
-        { day, loggedAt, loggedDate, cleanReps, bpm, outcome, durationSeconds, ladderSnapshot, ...formFields },
+        // Pass 145: an Interleaved attempt is marked as one, so the pace figures can leave it out
+        // (its turn length is set by the rotation clock). Only when it is one: every other
+        // session keeps exactly the shape it always had.
+        { day, loggedAt, loggedDate, cleanReps, bpm, outcome, durationSeconds, ladderSnapshot, ...(interleaved === true ? { interleaved: true } : {}), ...formFields },
       ];
 
       // A join that was not a Full pass: recorded (time and outcome are real), but
@@ -4448,6 +4467,7 @@ export default function App() {
   };
 
   return (
+    <PracticeCardsContext.Provider value={practiceCards}>
     <div className="measureone-app">
       <style>{CSS}</style>
       <input
@@ -4967,6 +4987,8 @@ export default function App() {
                 editing={settingsEditing}
                 onStartEdit={startEditing}
                 onDiscard={handleDiscardEdit}
+                cardPrefs={cardPrefs}
+                onSetCardPref={handleSetCardPref}
                 onAddPiece={() => openWizard()}
                 onExportClick={handleExportClick}
                 onImportClick={handleImportClick}
@@ -5175,6 +5197,7 @@ export default function App() {
         </div>
       )}
     </div>
+    </PracticeCardsContext.Provider>
   );
 }
 

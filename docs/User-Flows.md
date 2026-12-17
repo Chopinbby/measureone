@@ -1396,3 +1396,22 @@ window for each review, joins and Focus blocks as part of a chunk's own reviews,
 ladder editor does not show the four gap boxes and the two pass-count boxes (nothing reads them for that piece; they come back, with the values she had set, if the piece is switched back to the earlier plan). A new piece starts on the
 earlier plan (Pass 144 left it so, on the owner's word, until she has used the updated plan on a real piece). Design:
 [Algorithms.md](Algorithms.md#review-model-v2-planned); decisions: [Decisions.md](Decisions.md#review-model-pass-138-build-2026-11-16) and [Decisions.md](Decisions.md#review-model-pass-141-build-2026-11-21).
+
+
+## 23. Your own pace and the Practice cards switches (Pass 145)
+
+**On a practice card.** Beside the timer a card says "planned about 30 min". Once you have timed enough of your own practice it adds "your pace: about 36 min".
+For a chunk you haven't passed yet that is how long chunks like it have taken you (a chunk you've already started shows the same whole figure, never a "time
+left"); for a chunk
+you have already passed (a review) it is how long that chunk took you to learn, shortened the way reviews usually go. It shows before you log anything on the
+card that day, only on a chunk's own card (not a join, a Focus block or a section run-through), and never changes your plan, your "behind" count or when
+anything comes back. Interleaved practice is not counted (its turns are set by the clock). If you log the same chunk twice in a day: attempts that lead up to
+one Full pass are added; if the day holds two Full passes, they are averaged.
+
+**On Progress.** A "Your pace" panel says, by difficulty, how many chunks of yours have been timed, how your learning time compares with the plan's, and
+how long a first review takes against learning. It rests on every piece you have, and a deleted piece's timings go with it.
+
+**In Settings.** A **Practice cards** panel on the first Settings page, under "Pieces", has two switches, both on to begin with, kept on this device only
+and covering every piece: **Timer reminder** (the note when a card's timer passes its planned time) and **Show technique on Daily Practice** (off hides today's
+technique list on Daily Practice only; Master Agenda and the Technique page still show it, and no plan changes). Design:
+[Algorithms.md](Algorithms.md#your-own-pace-pass-145); decisions: [Decisions.md](Decisions.md#your-own-pace-pass-145-build-2026-12-06).

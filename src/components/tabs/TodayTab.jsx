@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useContext } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, Target } from "lucide-react";
 import { ScheduleBanner } from "../ScheduleBanner";
 import { FocusPanel } from "./today/FocusPanel";
@@ -14,6 +14,7 @@ import { SplitChunkPanel } from "./today/SplitChunkPanel";
 import { WeekView } from "./today/WeekView";
 import { InterleavePanel } from "./today/InterleavePanel";
 import { TechniquePanel } from "./technique/TechniquePanel";
+import { PracticeCardsContext } from "../PracticeCardsContext";
 import { techniqueTodaySummary } from "../../lib/technique";
 import { computeDueReviews, totalDueMinutes, mergeLiveDueReviews } from "../../lib/maintenance";
 import { isInterleaveEligible } from "../../lib/ladder";
@@ -181,6 +182,9 @@ export function TodayTab({
 }) {
   const [viewMode, setViewMode] = useState("day");
   const day = timeline.days[currentDay - 1];
+  // Pass 145 — this device's "Practice cards" switches (Settings). Read only for the technique
+  // panel below; the timer reminder is read by each card.
+  const { prefs: cardPrefs } = useContext(PracticeCardsContext);
 
   // Today's technique list (Pass 102) — app-level data, not this piece's:
   // the same list and the same panel as the Technique page and Master
@@ -189,8 +193,12 @@ export function TodayTab({
   // panel on every piece's page) is techniqueTodaySummary in
   // lib/technique.js, shared with Master Agenda. Never read by anything
   // schedule-related on this tab.
+  // Pass 145: hidden here, and only here, when this device's "Show technique on Daily Practice"
+  // switch is off (Master Agenda and the Technique page are unchanged). Nothing is lost: the
+  // list is still built and its tasks still done from those two places.
   const renderTechniquePanel = (showingToday) =>
     showingToday &&
+    cardPrefs.techniqueOnDaily &&
     techniqueTodaySummary(technique, todayISODate()).visible && (
       <TechniquePanel
         technique={technique}

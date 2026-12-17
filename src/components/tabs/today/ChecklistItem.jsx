@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useContext } from "react";
 import { Check, Plus, Target } from "lucide-react";
 import { formatRange, formatDuration, todayISODate, parseMeasurePosition } from "../../../lib/utils";
 import { ROLE_LABEL, DIFFICULTY_META, SESSION_OUTCOME_META } from "../../../lib/constants";
@@ -17,6 +17,8 @@ import {
 import { timerAlertMessage } from "../../../lib/ladder";
 import { focusSpotGate, timerAlertMinutes, ladderStatusFor } from "../../../lib/scheduling";
 import { plannedMinutesFor, plannedAboutText, plannedSpentText, secondsSpentIn } from "../../../lib/plannedMinutes";
+import { paceEstimateFor, paceLineText } from "../../../lib/pace";
+import { PracticeCardsContext } from "../../PracticeCardsContext";
 import { NumberInput } from "../../NumberInput";
 import { MemoryAnchorField } from "../../MemoryAnchorField";
 import { ReassessPanel } from "./ReassessPanel";
@@ -66,6 +68,9 @@ export function ChecklistItem({
   onGoToNextOccurrence,
 }) {
   const entry = piece.progress[chunk.id] || {};
+  // Pass 145 — this device's "Practice cards" switches and the pace model (App.jsx provides
+  // both; a card outside the provider gets "everything on, no pace").
+  const { prefs: cardPrefs, pace: paceModel } = useContext(PracticeCardsContext);
   // Pass 91 (experimental v1) — an unresolved spot pauses this card's
   // regular practice UI regardless of *how* it was added (fromSetup only
   // matters to computeTimeline's introduction gate, lib/scheduling.js —
@@ -115,6 +120,16 @@ export function ChecklistItem({
   const formChunk = returnForm && returnForm.form !== "chunk" && returnForm.formChunk ? returnForm.formChunk : chunk;
   const plannedMinutes = plannedMinutesFor(formChunk);
   const spentTodaySeconds = secondsSpentIn(sessionsToday);
+  // Pass 145 — "your pace": an estimate learned from this person's own timed sessions
+  // (lib/pace.js), shown beside the planned time before anything is logged on the card today.
+  // Only for a base practice chunk's own turn: a join or a combo is played over other
+  // measures, a transition or combo card on today's plan has no pace, and a section
+  // run-through has no price to compare with. Never in a historical (read-only) card.
+  // Display only: nothing here changes the plan, the ladder or any count.
+  const paceEstimate =
+    !historical && plannedMinutes != null && (!returnForm || returnForm.form === "chunk")
+      ? paceEstimateFor(paceModel, piece, chunk, day)
+      : null;
   // Honest undo copy (docs/Decisions.md's "session undo should fully
   // reverse the ladder" entry): undo only fully reverses stage/tempo/
   // nextDueDate when the session being undone is this chunk's most recent
@@ -215,7 +230,8 @@ export function ChecklistItem({
   // itself, so canLog, its tooltip text, and submitLog's own guard all stay
   // correct together automatically.
   const canLog = hasRepsDraft && hasBpmDraft && !isPaused;
-  const alertMinutes = timerAlertMinutes(formChunk);
+  // Pass 145 — off when this device's "Timer reminder" switch is off (Settings, Practice cards).
+  const alertMinutes = cardPrefs.timerReminder ? timerAlertMinutes(formChunk) : null;
   useEffect(() => {
     if (alertMinutes != null && timerAlert === "idle" && timerRunning && durationSeconds >= alertMinutes * 60) setTimerAlert("shown");
   }, [timerAlert, timerRunning, durationSeconds, alertMinutes]);
@@ -601,10 +617,11 @@ export function ChecklistItem({
               </label>
             )}
             {plannedMinutes != null && <span className="timer-planned">{plannedAboutText(plannedMinutes)}</span>}
+            {paceEstimate && <span className="timer-planned">{paceLineText(paceEstimate)}</span>}
           </div>
         )}
 
-        {!historical && !isPaused && timerAlert === "shown" && (
+        {!historical && !isPaused && alertMinutes != null && timerAlert === "shown" && (
           <div className="tip-line" role="status">
             <div>
               {timerAlertMessage(alertMinutes, {

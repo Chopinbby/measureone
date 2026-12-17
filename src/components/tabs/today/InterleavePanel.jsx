@@ -180,6 +180,9 @@ export function InterleavePanel({
       targetBPM,
       suggestedStartingBPM,
       ...(isAutoNonPass ? { provisional: true } : {}),
+      // Pass 145: marks the attempt as Interleaved so "your pace" can leave it out (the turn's
+      // length is set by the rotation clock, not by how long the chunk took).
+      interleaved: true,
     });
     advance();
   };

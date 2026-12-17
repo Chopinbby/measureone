@@ -395,6 +395,10 @@ ChunkProgress = {
     skipped, provisional,  // both optional booleans, Pass 29/29-follow-up, Interleaved mode only —
                             // see below and Repertoire-Lifecycle.md#interleaved-practice-mode-built-pass-29.
                             // Never both true on the same record.
+    interleaved,            // Pass 145: optional, `true` only on a logged Interleaved turn (written by
+                            // handleLogSession from InterleavePanel's call; absent on every other
+                            // session, so no existing fingerprint moves). Read by lib/pace.js to leave
+                            // Interleaved time out of "your pace". Nothing else reads it.
     form, partnerIds,       // Pass 141, review model 2 only (a piece with `reviewModel: 2`); all three
     partnerCredits,         // are optional and ABSENT on every other session. `form` is "chunk", "join" or
                             // "combo": the form this RETURN took (Algorithms.md#review-model-v2-planned,

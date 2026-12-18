@@ -96,7 +96,9 @@ export function computeDueReviews(piece, chunkSet, asOfDate) {
       stage: entry.stage || "stabilizing",
       // 0 on the day it comes due, 1 the next day, and so on.
       daysOverdue: daysBetweenInclusive(entry.nextDueDate, asOfDate) - 1,
-      minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN * reviewPriceShare(piece)),
+      // On review model 2 every item here is a base chunk and addReturnForm sets its
+      // price (with the review share); every other piece is priced as it always was.
+      minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN),
     };
     addReturnForm(item, piece, chunkSet, chunk);
     // Pass 140 (review model 2, a base chunk with a window): `dueDate` is the
@@ -162,7 +164,9 @@ export function computeDueOnDate(piece, chunkSet, date) {
       chunk,
       dueDate: entry.nextDueDate,
       stage: entry.stage || "stabilizing",
-      minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN * reviewPriceShare(piece)),
+      // On review model 2 every item here is a base chunk and addReturnForm sets its
+      // price (with the review share); every other piece is priced as it always was.
+      minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN),
     };
     addReturnForm(item, piece, chunkSet, chunk);
     // Pass 140: on the new review plan this is the day the review's window

@@ -704,7 +704,8 @@ exceed the effort-equivalent of one day's budget, at which point a new day
 starts. Each item's accumulated cost includes not just its own introduction
 effort but a rough estimate of the review load it will generate later (2
 touches, each priced the same as introducing the chunk fresh —
-`c.effort * REVIEW_TOUCHES_PER_ITEM`, `REVIEW_TOUCHES_PER_ITEM = 2`) —
+`c.effort * REVIEW_TOUCHES_PER_ITEM`, `REVIEW_TOUCHES_PER_ITEM = 2`; this rule serves a piece on today's plan, and is left alone on
+review model 2, where a review costs 0.7 of learning) —
 omitting that would under-count what a day actually costs once
 `computeTimeline`'s spaced review lands on top of introduction, and the day
 count would come out "technically sufficient" for introduction alone while
@@ -927,6 +928,43 @@ never under 10. It held no returns to a chunk already learned, so Pass 144 measu
   | 200 measures, balanced | 75 | 60 | 250 | 105 |
   | 200 measures, mostly hard | 120 | 55 | 275 | 120 |
   | 400 measures, balanced | 120 | 75 | 375 | 170 |
+
+### A review's price on the updated plan (the review price pass)
+
+**Built 2026-12-17** (the owner's decision, 2026-12-05; her "Go ahead", 2026-12-06 and 2026-12-17). On [Review model v2](#review-model-v2-planned) a
+review is PLANNED at **0.7 of what learning the same chunk costs**. `reviewPriceShare(piece)` (`lib/scheduling.js`, over `REVIEW_PRICE_SHARE` in
+`lib/constants.js`) is 0.7 for a piece on review model 2 and exactly 1 for every other piece, so **a piece on today's plan prices a review as it always has**,
+at `chunk.effort * EFFORT_TO_MIN` (Pass 66). Until this pass every plan priced a review at the full learning price, although the owner's 2026-11-16
+design simulations had assumed a third less. 0.7 is hand-picked (her number; her words were "1/2-1/3 less"): [Research.md](Research.md).
+
+- **What counts as a review here.** A return in its form (a chunk, a join or a combo: priced at that form's own measures, then times 0.7, so a join
+  is still priced over the two chunks' measures it plays) and the next-day touch (a Tier 1 review before the first return). A first learning
+  session, a connector placed as a task on today's plan, a whole-piece run-through and a revival card are not.
+- **Five readers, which must agree** (`test/review-price.test.mjs` fails when one drifts): `computeTimeline`'s `reviewEffortOf` (the day's
+  minutes, the smoothing pass and the placement of windowed reviews, so a review is sized by what it really takes), `computeDueReviews` and
+  `computeDueOnDate` (`lib/maintenance.js`: an item's `minutes`), the minutes plan's simulated learner (`playPlan`, `lib/minutesPlan.js`: a return and the
+  touch), `test/review-sim-helper.mjs` (its default `price` is restated, not read from the function, so a drift between the two fails) and the card
+  (`plannedMinutesFor(chunk, share)` and `timerAlertMinutes(chunk, share)`, the share handed in by the two LIVE review callers, `DayChecklist` and
+  `TodayTab`'s due list, as the `priceShare` prop). **A card never infers the share from its role:** a revival card is also role "review" and the
+  revival plan packs it at the full price. The timer reminder follows the planned time and keeps its 5-minute floor AFTER the share.
+- **Left at the full price on purpose:** `computeDaysNeededForMinutesPerDay` (today's plan, and the fallback if a play-forward fails),
+  `minutesPerDayForDaysPlan` (the SAVED minutes per day of a date plan), `estimateRescheduleFit` (counts learning only), revival (packs
+  its own days), Progress's estimated-vs-actual panel (prices learning) and the whole-piece run-through (not a review: Pass 142). A past, read-only
+  card is not told the share, so a past review still reads the full price there (logged open).
+- **What it does to a plan** (measured on the real code; the tables are in [Decisions.md](Decisions.md#review-model-review-price-pass-build-2026-12-17)).
+  Days get lighter: the average practice day of the updated plan is 0.75 of what it was and the busiest day 0.70. Learning is not hurt: the share of
+  chunks in Holding at the end is 0.945 against 0.943 (75-day plans 0.843 against 0.833). A plan set by minutes per day mostly gets SHORTER (100 balanced
+  measures at 30 minutes a day: 182 days to 111; 200 at 60: 179 to 126; 200 at 45 now fits, in 172), and a few move a day or two the other way (100 mostly
+  easy at 30: 104 to 106), because whether a length fits is jittery near the shortest the ladder can finish. A plan set by a date asks less a day ("At
+  least N/day on average", Pass 150: 100 measures in 45 days, 70 to 55). The early run-throughs become a slightly larger share of a lighter total
+  (2.5% to 3.3% of real time on average, 4.5% to 6.0% at most).
+- **Pass 145's pace is a different thing and is never stacked on this.** Its review share (`REVIEW_SHARE_START`, also 0.7) is a share of the person's OWN
+  logged learning time, shown as "your pace" beside this price; `lib/pace.js` does not read `reviewPriceShare` (a test fails if it does).
+- **A change to this price re-flows pieces in progress.** A piece set by minutes per day on the updated plan gets a different `daysToLearn` at its next
+  load, so days it practised exactly as planned can read "behind" until it is rescheduled (200 balanced at 90 minutes: 94 to 87 days, 1, 8 and 28 days
+  "behind" after 10, 20 and 40 days of perfect practice). A plan set by a date does not move (0 behind in every case tried). Logged open, owner: the join pass
+  (the owner has no such piece; strangers' are not known).
+
 
 ## Import merge
 
@@ -2501,7 +2539,9 @@ would read short, so the chunk's learning time is not used at all). One attempt 
 - **rate used** (minutes per size point) = trust x (the median of learning minutes / size) + (1 - trust) x 2.5
 - **share used** for review k = trust_k x (the median of review k minutes / learning minutes) + (1 - trust_k) x **0.7**, where trust_k counts the chunks
   that have reached review k. 0.7 is the owner's starting guess for how long a review takes against learning (2026-12-05; her first words were "1/2 to 1/3
-  less"). Each review number learns its own share. The schedule still prices a review at the full learning price: lowering that is a separate pass.
+  less"). Each review number learns its own share. **The schedule's own price for a review on the updated plan is a separate number, 0.7 of
+  learning too (`REVIEW_PRICE_SHARE`, [A review's price](#a-reviews-price-on-the-updated-plan-the-review-price-pass)); this share is never applied to
+  it and `lib/pace.js` does not read it.**
 
 **The card.** Shown only before anything is logged on it today, only for a base practice chunk's own turn (not a join or a combo, not a historical card):
 - a chunk that has **not passed yet:** `effort x rate used`, once 3 chunks of its difficulty have been timed (`PACE_MIN_CHUNKS`). A chunk started on an

@@ -2467,9 +2467,11 @@ logged time back into a schedule (the learned estimate is Pass 145's: [Your own 
 **The price.** `plannedMinutesFor(chunk)` (`lib/plannedMinutes.js`) is the chunk's `effort` times
 `EFFORT_TO_MIN`, rounded to a whole minute. It is the same conversion the schedule and the due-reviews
 list already use: `computeTimeline`'s `minutesFor` sums `effort * EFFORT_TO_MIN` for a day and rounds the
-SUM, and `maintenance.js` prices a due review as `Math.round((effort || 1) * EFFORT_TO_MIN)`.
+SUM, and `maintenance.js` prices a due review on today's plan as `Math.round((effort || 1) * EFFORT_TO_MIN)`.
 `test/plannedMinutes.test.mjs` pins all three together over a chunk, a transition and a combo, so a change to
-one fails there until the others follow. A due review is the same chunk, so it shows the same price.
+one fails there until the others follow. A due review is the same chunk, so on today's plan it shows the same price.
+On the updated plan (review model 2) a review is planned at 0.7 of that price, on the due list and on the review card
+alike (`plannedMinutesFor(chunk, share)`; [A review's price](#a-reviews-price-on-the-updated-plan-the-review-price-pass)).
 
 **Cards can differ from the day's header.** The card rounds one task, the header rounds a sum: three
 2.5-minute tasks read "3 min" on their cards (9) and "8" on the header (7.5 rounded). Whole minutes were
@@ -2935,13 +2937,15 @@ are the outcomes the code calls `pass`, `soft-miss` and `fail` (`SESSION_OUTCOME
    **Built in Pass 138, for every piece (either model).** The planned time is Pass 137's
    `plannedMinutesFor(chunk)` (`lib/plannedMinutes.js`, see
    [Time on a practice card](#time-on-a-practice-card-pass-137): the chunk's effort times
-   `EFFORT_TO_MIN`, rounded, the same price the plan and the due list put on the card and the
-   number the card shows as "planned about N min"). Pass 138 added `timerAlertMinutes`
+   `EFFORT_TO_MIN`, rounded, the number the card shows as "planned about N min"; on the updated
+   plan a live review card is 0.7 of that, as the plan and the due list price it,
+   [A review's price](#a-reviews-price-on-the-updated-plan-the-review-price-pass)). Pass 138 added `timerAlertMinutes`
    (`lib/scheduling.js`: that planned time held to at least `TIMER_ALERT_FLOOR_MINUTES`, 5; the
    floor is on the alert only, so the card keeps showing the plan's own price) and
    `timerAlertMessage` (`lib/ladder.js`), used by `ChecklistItem.jsx`: a
    Difficult 4-measure chunk plans 30 minutes and a Workable one 10, so the alert comes at those
-   times, whether the card is a new chunk or a review of it, and a chunk planned at 3 minutes
+   times. On today's plan a review card alerts at the same time as the new chunk; on the updated
+   plan it alerts at 0.7 of it (21 and 7 minutes for those two), and a chunk planned at 3 minutes
    alerts at 5. A card the plan puts no price on (a
    section run-through carries no `effort`, and `plannedMinutesFor` returns `null` for it) never
    alerts. **Pass 142 priced the whole-piece run-through** (rule 5) and left a section run-through's price to

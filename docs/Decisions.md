@@ -5001,9 +5001,65 @@ Agenda); the Progress panel; an Interleaved turn saved with `interleaved: true` 
 - **No estimate for a section run-through.** It has no effort. A pace for it could come from its own earlier run-throughs; not built.
 - **A Full pass logged before a plan edit moved a chunk's measures** is read as that chunk's. Rare; not handled.
 - **The cap needs 5 timed attempts of a difficulty** to take a typical one from, so the first few chunks are uncapped.
-- **The review price is still the learning price in the schedule** (the cards' "planned" for a review), until the later pass lowers it to 0.7.
+- **The review price is still the learning price in the schedule** (the cards' "planned" for a review), until the later pass lowers it to 0.7. *(Done 2026-12-17: see "Review model, review price pass build" below.)*
 - **The Interleaved Full pass before this pass counts** (indistinguishable).
 - **`App.jsx`'s wiring and the cards have no automated test;** the functions they call do, and the source contract for the marker is grepped.
+- **Not seen:** a phone, Safari, a real piece of hers.
+
+
+### Review model, review price pass build (2026-12-17)
+
+**Built:** on a piece on review model 2, a review is planned at **0.7 of the price of learning the same chunk** (`REVIEW_PRICE_SHARE` in `lib/constants.js`, read only
+through `reviewPriceShare(piece)` in `lib/scheduling.js`, which is exactly 1 for every other piece). Five readers apply it and must agree: the timeline (`reviewEffortOf`),
+the due list (`computeDueReviews`, `computeDueOnDate`), the minutes plan's simulated learner (`lib/minutesPlan.js`), the test helper (`test/review-sim-helper.mjs`)
+and the practice card (the planned time and the timer reminder, through a `priceShare` prop the two live review callers pass). The next-day touch is priced at 0.7 too.
+Design: [Algorithms.md](Algorithms.md#a-reviews-price-on-the-updated-plan-the-review-price-pass).
+
+**Her decisions.** 2026-12-05: a review costs 0.7 of learning on the updated plan (her words had been "1/2-1/3 less"; she chose 0.7), as a pass of its own after Pass 145,
+because Pass 145's pace share is a different number (a share of her own logged learning time, never stacked on this). 2026-12-06, answering the plan's three recommendations:
+**"Go ahead"** to (1) the next-day touch also at 0.7, (2) one constant, no Settings box, listed as hand-picked in [Research.md](Research.md), and (3) no real model 2 minutes-per-day
+piece of hers exists (told "none" on 2026-12-04), so the in-progress re-flow stays with the join pass. 2026-12-17: told to start once Pass 145 had merged (PR #115, `faf7251`).
+
+**Measured on the real code** (perfect learner, the 18-plan grid, the updated plan, before and after; `lib/` only, a scratch script outside the repository):
+
+| | before | 0.7 |
+|---|---|---|
+| Average practice day, run-throughs counted | 161.9 min | 122.3 min (x0.75) |
+| Busiest day | | x0.70 |
+| Evenness (variation of the daily load, lower is better) | 0.365 | 0.323 |
+| Chunks in Holding at the end, mean (worst plan) | 0.943 (0.740) | 0.945 (0.760) |
+| 75-day plans in Holding | 0.833 | 0.843 |
+| Early run-throughs as a share of real time (mean, max) | 2.5%, 4.5% | 3.3%, 6.0% |
+
+A plan set by minutes per day, length in days (before to 0.7): 60 balanced 126 to 117; 100 balanced at 30 min a day 182 to 111; at 45 or 60 89 to 88; at 45 on 5 days a week
+156 to 91; 100 mostly hard at 60 100 to 96; 200 balanced at 60 179 to 126; **200 balanced at 45 did not fit in six months and now fits, in 172**; 100 mostly easy at 30 104
+to **106** (one length moved up, because whether a length fits is jittery near the shortest the ladder can finish; a test pins that this is not promised away). The average day those
+plans really ask is lower (100 balanced at 60: 49 to 35). A plan set by a date, the figure under "Learn it by" (Pass 150): 60 in 30 days 55 to 40, 100 in 45 days 70 to 55, 100 in 90
+days 50 to 40, 200 mostly easy in 120 days 70 to 55. **A piece on today's plan is identical** in every reading (lengths 44, 75, 152; its recorded timelines; the figures 100,
+155, 115, 150): the gate returns exactly 1, and `x * 1` is exact.
+
+**Choices made while building.**
+- **The share is a function of the piece, and the card gets it as a prop.** A revival card is also role "review" and the revival plan packs it at the full price, so the card
+  cannot infer the share from its role. `DayChecklist` (live review cards) and `TodayTab`'s due list pass it; a historical card, a revival card and a learning card pass nothing.
+- **The 5-minute floor of the timer reminder is taken after the share** (`timerAlertMinutes(chunk, share)`): a review planned at 4 minutes still reminds at 5, as a learning card does.
+- **The due list's starting price stays the plain `effort * EFFORT_TO_MIN`,** with the form's own price (and the share) set in `addReturnForm`; on model 2 every due item is a base chunk with a form, so a second multiplication there was dead code (found by a breakage that no test could fail, and removed).
+- **The test helper restates the default price** rather than calling `reviewPriceShare`, so a drift between the two fails a test instead of agreeing with itself.
+- **A join or combo is priced over its own measures, then times 0.7,** as the form's measures already priced it.
+
+**Found while building.**
+- **Pass 150's regression test needed one assertion changed.** It asserted that the figure under "Learn it by" is always above the saved minutes per day of the earlier rule (the "needed" line). On short updated-plan plans the earlier rule can now sit AT or ABOVE the real average (60 in 30 days: earlier rule 40, real average 39.2; 60 mostly hard in 45 days: earlier rule 45, real average 39.7). The figure is display only and the saved value still feeds the reschedule check, the revival plan and today's plan's final run-through, so nothing moves; the test now asserts, for the updated plan, that the figure is the played-forward average and not the earlier rule's number, and keeps the old assertion for today's plan.
+- **A join or combo credits a neighbour half a pass, which can change that neighbour's form later the same day.** So the day's plan (made at the start of the day) can differ from what the learner pays after logging. Pre-existing and not caused by this pass; the timeline-against-learner test compares only days where every review is a plain return.
+- **Run-throughs became a larger share of a lighter plan** (2.5% to 3.3% of real time on average, 6.0% at most). Pass 144's test band for it was 0.06 and is now 0.065. Not a decision to change run-throughs; flagged.
+
+**Checks.** 2,259 tests (17 new, in `test/review-price.test.mjs`; eight recorded values re-recorded on purpose, all on the updated plan; none on today's plan); 21 deliberate breakages
+(17 in the first run and four after): 19 caught; the two that were not were a control change that does not alter behavior (kept to show the run can say "no difference") and a second
+multiplication in the due list that turned out to be dead code, which I removed; the build is green; the seeded two-device simulations at 1,500 runs (piece and technique engines, tab sync and account sync: 648 tests, 0 failures; not the 3,000 / 1,000 that CLAUDE.md names for an engine change, which this pass does not touch). **Seen in a browser** (the pane's own storage, two test pieces I seeded and removed, never her data): on a model 2 piece at day 12, "Day 12: 34m planned" with two new Workable chunks at "planned about 10 min" and a Challenging review at "planned about 14 min" (it read 20 before this pass); the same piece with the review plan switched off reads "Day 12: 1h 30m planned" and the same review at "planned about 20 min"; Settings' figure under "Learn it by" read "At least 45m/day on average" for a 56-day plan (60 before this pass, checked against the library's own number); no console errors.
+
+**Left open.**
+- **A piece in progress on the updated plan re-flows when its length is re-derived.** A minutes-per-day piece gets a new `daysToLearn` at its next load, so days practised exactly as planned can read "behind" until a Reschedule: 200 balanced at 90 min a day went 94 to 87 days, and a perfect learner read 1, 8 and 28 days "behind" after 10, 20 and 40 days. A plan set by a date did not move (0 in every case tried). Same problem Pass 143 logged on 2026-12-04; **owner: the join pass.** The owner has no such piece; a stranger's is not known.
+- **A past, read-only card on a model 2 piece shows the full price for a review** (it is not told the share). A past review's logged minutes are the truth, and the planned figure there is only context.
+- **Hand-picked.** 0.7 is her number, not derived from a study. Pass 145's own learned share (starts at 0.7) will show whether it is right for her.
+- **`computeDaysNeededForMinutesPerDay` still prices a review at the full price** (it serves today's plan and is the model 2 fallback when the play-forward fails); a fallback that fails is rare and rounds long, which errs on the safe side.
 - **Not seen:** a phone, Safari, a real piece of hers.
 
 ## UX

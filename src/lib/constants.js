@@ -9,6 +9,16 @@ export const ACTIVE_KEY = "measureone-active_piece_id";
 
 // Hand-picked, not derived from a study — see docs/Research.md.
 export const EFFORT_TO_MIN = 2.5; // minutes of practice per "effort point"
+// What a REVIEW costs against learning the same chunk, on review model 2 only (the owner's
+// number, 2026-12-05, hand-picked: see docs/Research.md). A piece on today's plan prices a
+// review at the full learning price, as it has since Pass 66. Read ONLY through
+// `reviewPriceShare(piece)` (lib/scheduling.js), never as a bare multiplier at a call site: the
+// five places that price a review (the timeline, the due list, the minutes plan's simulated
+// learner, the test helper and the card) must keep agreeing, and a piece on today's plan must
+// stay byte-identical. NOT Pass 145's `REVIEW_SHARE_START` (lib/pace.js): that is the starting
+// guess for a review's share of the person's OWN logged learning time, shown beside this price,
+// never applied to it. Both start at 0.7 and neither reads the other.
+export const REVIEW_PRICE_SHARE = 0.7;
 export const REVIEW_OFFSETS = [1, 3, 7, 14];
 export const LIBERAL_FACTOR = 1.2; // pad schedule estimates rather than assume perfect efficiency
 

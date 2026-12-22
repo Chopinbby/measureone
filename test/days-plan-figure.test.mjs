@@ -32,15 +32,18 @@ const HARD = "mostly hard (25/25/50)";
 // runThroughPrice). They move only if that price, the ladder, the placement or the
 // review forms change: re-record them then, and say so in Decisions.md. `old` is the
 // figure the screen showed before this pass (the saved minutes per day's rule).
+// The updated plan's four rows were RE-RECORDED on 2026-12-17 by the review price pass (a
+// review costs 0.7 of learning on that plan: 55, 55, 40 and 70 became 40, 40, 30 and 55);
+// today's plan's four rows did not move, which is the point of the pass's gate.
 const RECORDED = [
   { N: 60, mix: BALANCED, D: 30, model: null, minutes: 100, old: 40 },
-  { N: 60, mix: BALANCED, D: 30, model: 2, minutes: 55, old: 40 },
+  { N: 60, mix: BALANCED, D: 30, model: 2, minutes: 40, old: 40 },
   { N: 60, mix: HARD, D: 45, model: null, minutes: 135, old: 45 },
-  { N: 60, mix: HARD, D: 45, model: 2, minutes: 55, old: 45 },
+  { N: 60, mix: HARD, D: 45, model: 2, minutes: 40, old: 45 },
   { N: 100, mix: EASY, D: 75, model: null, minutes: 85, old: 20 },
-  { N: 100, mix: EASY, D: 75, model: 2, minutes: 40, old: 20 },
+  { N: 100, mix: EASY, D: 75, model: 2, minutes: 30, old: 20 },
   { N: 100, mix: BALANCED, D: 45, model: null, minutes: 155, old: 50 },
-  { N: 100, mix: BALANCED, D: 45, model: 2, minutes: 70, old: 50 },
+  { N: 100, mix: BALANCED, D: 45, model: 2, minutes: 55, old: 50 },
 ];
 const pieceFor = ({ N, mix, D, model }) => makePiece({ N, mix, D, reviewModel: model });
 const label = (r) => `${r.N} measures, ${r.mix.split(" (")[0]}, ${r.D} days, ${r.model === 2 ? "updated plan" : "earlier plan"}`;
@@ -71,10 +74,11 @@ describe("[Pass 150] the figure is what the plan really asks, reviews included",
 
   test("the whole plan is played to its date, not stopped once every chunk is learned", () => {
     clearMinutesPlanCache();
-    // 60 measures, balanced, 30 days, updated plan: every chunk is in Holding on day 26 of 30.
+    // 60 measures, balanced, 30 days, updated plan: every chunk is in Holding on day 25 of 30
+    // (26 before the review price pass: cheaper reviews also place a little differently).
     const r = RECORDED[1];
     const fig = averagePracticeDay(pieceFor(r));
-    assert.equal(fig.learnedDay, 26);
+    assert.equal(fig.learnedDay, 25);
     assert.equal(fig.practiceDays, 29, "every practice day to the date (the final run-through day is not one)");
   });
 
@@ -111,12 +115,23 @@ describe("[Pass 150] the figure is what the plan really asks, reviews included",
 });
 
 describe("[regression, Pass 150] the first-time-only figure does not come back", () => {
-  test("on every recorded plan the earlier figure was below the real average day, and the figure shown is not it", () => {
+  test("on every recorded plan the figure shown is not the earlier rule's (which also understated today's plan's real average day)", () => {
     clearMinutesPlanCache();
     for (const r of RECORDED) {
       const p = pieceFor(r);
       const fig = averagePracticeDay(p);
       assert.equal(oldFigureOf(p), r.old, `${label(r)}: the earlier figure as recorded`);
+      if (r.model === 2) {
+        // Since the review price pass a review on the updated plan costs 0.7 of learning, and
+        // the earlier rule (kept for the saved minutes per day, which still prices a review in
+        // full) can sit AT or ABOVE the real average day of a short plan: 60 measures in 30
+        // days reads 39.2 against the earlier 40, 60 hard in 45 days reads 39.7 against 45. So
+        // for these rows the guard is that the figure is the played-forward one, not the earlier
+        // rule's number (the unrounded average is not the earlier figure, and the screens'
+        // wiring is pinned by the two source tests below).
+        assert.notEqual(fig.average, r.old, `${label(r)}: the figure shown is the played-forward average, not the earlier rule`);
+        continue;
+      }
       assert.ok(r.old < fig.average, `${label(r)}: the earlier figure ${r.old} understates ${fig.average}`);
       assert.ok(fig.minutes > r.old, `${label(r)}: the figure shown (${fig.minutes}) must not be the earlier one (${r.old})`);
     }

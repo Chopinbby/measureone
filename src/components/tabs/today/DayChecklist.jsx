@@ -3,7 +3,7 @@ import { ChecklistItem } from "./ChecklistItem";
 import { NumberInput } from "../../NumberInput";
 import { formatMinutes, formatDuration, addDaysISO } from "../../../lib/utils";
 import { elapsedSeconds } from "../../../lib/plannedMinutes";
-import { classifyDayEmptyState, movedIdsForDay, isReviewModelV2 } from "../../../lib/scheduling";
+import { classifyDayEmptyState, movedIdsForDay, isReviewModelV2, reviewPriceShare } from "../../../lib/scheduling";
 import { nextReviewForm, isReturnDue } from "../../../lib/reviewForms";
 import { findHistoricalItemsForDay } from "../../../lib/history";
 import { runThroughPrice, runThroughPriceText, previousFeel, FEEL_MIN, FEEL_MAX } from "../../../lib/runThrough";
@@ -323,6 +323,7 @@ export function DayChecklist({
             onSetMemoryAnchor={onSetMemoryAnchor}
             onAddFocusSpot={onAddFocusSpot}
             returnForm={returnFormFor(id, role)}
+            priceShare={role === "review" ? reviewPriceShare(piece) : 1}
           />
         ))}
         {historicalItems.map(({ chunk, nextOccurrenceDay }) => (

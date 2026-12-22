@@ -427,15 +427,30 @@ chunking, scheduling, and confidence are actually computed, see
 - **`resolveRequiredReps` has two callers, `ChecklistItem` and `InterleavePanel`
   (Pass 61).** Change both, or a chunk's 4th/8th/12th Holding review is judged by a
   different requirement depending on which screen logged it.
-- **Review cost is priced the same way in three places, and they must keep
-  agreeing (Pass 66):** `computeTimeline`'s `minutesFor` (`chunk.effort *
-  EFFORT_TO_MIN`, for reviews as for new chunks), `computeDaysNeededForMinutesPerDay`
-  (review padding `c.effort * REVIEW_TOUCHES_PER_ITEM`, which is 2) and
-  `computeDueReviews`. Underestimating a hard chunk's review in the estimator risks a
-  `scheduleMode: "minutes"` plan not fitting its own daily budget. **A fourth reader since
-  Pass 143:** the minutes plan's simulated learner (`lib/minutesPlan.js`) prices a task as
-  `effort * EFFORT_TO_MIN` too (a return at its form's measures, plus the early
-  run-through's minutes); a test compares it day by day with `test/review-sim-helper.mjs`.
+- **Review cost is priced the same way everywhere a review is priced, and the readers must keep
+  agreeing (Pass 66; five of them since the review price pass, 2026-12-17):** `computeTimeline`'s
+  `minutesFor` (through `reviewEffortOf`, which also sizes the smoothing and the placement),
+  `computeDueReviews` / `computeDueOnDate` (`lib/maintenance.js`), the minutes plan's simulated learner
+  (`lib/minutesPlan.js`: a return at its form's measures, the next-day touch, plus the early
+  run-through's minutes), `test/review-sim-helper.mjs` (the hand-kept mirror; a drift test compares it
+  day by day) and the practice card (`plannedMinutesFor`, `timerAlertMinutes`). **On today's plan a review costs what learning
+  the chunk costs (`chunk.effort * EFFORT_TO_MIN`, as since Pass 66); on review model 2 it costs 0.7 of that**
+  (`REVIEW_PRICE_SHARE`, hand-picked, the owner's number, 2026-12-05), for a return in its form AND for the
+  next-day touch. **The share is read only through `reviewPriceShare(piece)` (`lib/scheduling.js`), which is
+  exactly 1 off model 2** so a piece on today's plan stays byte-identical. **A card gets it as an explicit
+  `priceShare` prop from its LIVE review callers (`DayChecklist`, `TodayTab`'s due list), never inferred from
+  `role`:** a revival card is also role `"review"` and the revival plan packs it at the full price.
+  `test/review-price.test.mjs` fails if a reader stops agreeing, if a piece on today's plan changes, or if
+  anything else reads the share (it lists the files that may). **Left alone on purpose:**
+  `computeDaysNeededForMinutesPerDay` (today's plan, and the model 2 fallback if the play-forward fails),
+  `estimateRescheduleFit` (learning only), revival, Progress's estimated-vs-actual panel and the whole-piece
+  run-through's price. **Pass 145's review share (`REVIEW_SHARE_START`, also 0.7) is a different number:** a
+  review's share of the person's OWN logged learning time, shown beside this price and never applied to it
+  (`lib/pace.js` must not read `reviewPriceShare`). A historical (read-only) card is not told the share, so a
+  past review still reads the full price there (logged open). **A change to this price moves every model 2
+  minutes plan's length and re-flows every such piece already in progress** (see Pass 143 below): say so in
+  the hand-off. Underestimating a hard chunk's review risks a `scheduleMode: "minutes"` plan not fitting its
+  own daily budget.
 - **`mergeLiveDueReviews` (`lib/maintenance.js`) skips consolidation ("full
   run-through") days itself** (`if (day.type === "consolidation") return day;`):
   neither `ConsolidationPanel` nor Master Agenda's card renders `reviewChunkIds` or
@@ -528,7 +543,7 @@ chunking, scheduling, and confidence are actually computed, see
   that read today's date, the start date, the logged practice or a reschedule marker would move every time the app opened (a test stubs the
   date and swaps each). **A change to `handleLogSession`'s ladder steps is made in three places** (`App.jsx`, `test/review-sim-helper.mjs`
   and `logFullPass` in this file); the drift test compares the last two. **The lengths follow the schedule's price** (`effort * EFFORT_TO_MIN`,
-  `runThroughPrice`), nothing else: Pass 145 is display only and does not lower them. Fitting is jittery in the plan's length near the shortest, so
+  `runThroughPrice`, and a review at `reviewPriceShare(piece)` of learning since 2026-12-17), nothing else: Pass 145 is display only and does not lower them, but the review price pass did (see "Review cost is priced the same way" above). Fitting is jittery in the plan's length near the shortest, so
   never promise "every longer plan fits" or "the shortest ever" (a test pins what is promised). Never throw into a load: it falls back to the
   earlier rule. **A change that moves these lengths re-flows every such piece already in progress from day 1** (days practised as planned can
   read "behind" until a Reschedule; found 2026-12-04, logged open, owner the join pass): say so in the hand-off of any pass that moves them.
@@ -542,8 +557,8 @@ chunking, scheduling, and confidence are actually computed, see
   Interleaved attempt (`handleLogSession` writes `interleaved: true` on a session InterleavePanel logs; an older Interleaved Full pass has
   no such mark and counts), and a join or combo. **Two logs of one chunk on one day** (her rule, 2026-12-05): attempts add up until each Full
   pass, the day's figure is the average of those stretches, a day with no Full pass adds everything, and attempts after the last Full pass are
-  left out (my reading of "pass" = Full pass, not yet ruled on). The review share starts at 0.7 and learns from her own times; **lowering
-  the PLANNED review price is a separate pass** (the four places that price a review, Pass 66, still agree). The two switches ("Timer
+  left out (my reading of "pass" = Full pass, not yet ruled on). The review share starts at 0.7 and learns from her own times; **the PLANNED
+  review price is lowered by the review price pass, a different number that is never stacked on this one** (see "Review cost is priced the same way"). The two switches ("Timer
   reminder", "Show technique on Daily Practice", both on by default, all pieces) live in `lib/cardPrefs.js` under their own key
   `measureone-card-prefs`: **never a piece field** (a piece field would change fingerprints and upload every piece), and the technique switch
   hides the panel on Daily Practice only (Master Agenda and the Technique page unchanged; technique stays out of every schedule path).
@@ -1850,7 +1865,7 @@ silently.
   real timeline, ladder and due list) and the shortest length whose average practice day, until every chunk is learned, fits the minutes per day is used; capped at six months (183 days, the
   owner's limit) with a plain alert in Settings. **Measured, against the card's assumption: the earlier rule was too SHORT, not too long** (the same length at 30 and 60 minutes a day, a plan
   far over its budget), so lengths are now longer (100 measures at 30 minutes a day did not fit in six months; with the 10% leeway she added on 2026-12-01 it fits at 182 days), and **the second half of a minutes plan is not light** (1.05 to 1.20 times the
-  first). The lengths follow the schedule's price only: Pass 145 (display only) does not lower them. A piece on today's plan is unchanged (44, 75 and 152 days, recorded). Built 2026-11-22,
+  first). The lengths follow the schedule's price only: Pass 145 (display only) did not lower them, the review price pass (2026-12-17) did. A piece on today's plan is unchanged (44, 75 and 152 days, recorded). Built 2026-11-22,
   **merged 2026-11-23 (PR #111, merge commit `c48f358`)**. [`Algorithms.md`](docs/Algorithms.md#minutes-plans-on-review-model-2-pass-143), [`Decisions.md`](docs/Decisions.md#review-model-pass-143-build-2026-11-22)
 - **Pass 144** — the overhaul checked as one thing, no new rule: the 48-plan grid re-run on the real code with joins and run-throughs in (evenness 0.374 against today's 0.466; Holding 0.908
   against 0.511, worst plan 0.733; **below today's on Holding for every 75-day plan, 0.82 against 0.92, because of the join rule; on 2026-12-03 she chose her own version (a chunk left with half a pass gets the join on its other side soon, measured 0.98 in Holding at about 5% more practice time), to be built in its own pass after this one**), a committed test of an
@@ -1859,4 +1874,5 @@ silently.
   flipping it is one line in `Wizard.jsx`, and hers to say after she has used the updated plan on a real piece. Corrected: Pass 142's run-through cost was a share of the plan as first drawn (1.6% to 3.3% of
   real time). 2,166 tests, 13 deliberate breakages, all caught in the end (two slipped past the new file at first, both holes in the new test and both closed: a join moving its chunk up, found by Quincy's review, and a merge dropping a window). Built 2026-11-23 (the 10% leeway for minutes plans and the hidden ladder boxes, her word 2026-12-01, on the same branch), **merged 2026-12-04 (PR #112, merge commit `662b98b`), live as `index-Dak8jgat.js` on all four addresses**. [`Decisions.md`](docs/Decisions.md#review-model-pass-144-build-2026-11-23)
 - **Pass 150** — the days-mode figure under "Learn it by" tells the truth: it read "At least N/day needed" and priced only the first time each chunk is learned (0.67 of the updated plan's real load, 0.31 of today's plan's), and now reads "At least N/day on average", the average practice day of Pass 143's simulated learner played to the plan's date on the piece's own review plan (`averagePracticeDay`, `lib/minutesPlan.js`; also in the over-2-hours note and the Settings summary). **Display only, both plans (her four picks, 2026-12-03):** the SAVED `minutesPerDay` keeps the earlier rule (`minutesPerDayForDaysPlan`, `lib/scheduling.js`, pinned value for value) because the reschedule check, the revival plan and today's plan's final run-through day read it; a test fails if the new figure is written there. 100 measures in 45 days: 50 before, 70 on the updated plan, 155 on today's. Built 2026-12-04, not yet merged. [`Algorithms.md`](docs/Algorithms.md#what-a-plan-set-by-a-date-asks-a-day-pass-150), [`Decisions.md`](docs/Decisions.md#review-model-pass-150-build-2026-12-04)
-- **Pass 145** — your own pace: a card says "your pace: about N min" beside "planned about N min" once there is enough timed history (a chunk's rate learned from the minutes up to its first Full pass, blended with the planned rate by how many chunks of its difficulty have been timed; a review's time as a share of the learning time, starting at 0.7 and learning from her own returns; one attempt capped at 3 times a typical one; two logs of one chunk in a day averaged when they ended in two passes and added when they were one pass), a "Your pace" panel on Progress, and a "Practice cards" panel on the first Settings page with two switches kept on this device only: the timer reminder (all pieces, on by default; a section run-through never has one) and "Show technique on Daily Practice". **Display only:** `lib/pace.js` is imported by no schedule, ladder or merge file (a test fails if it is), nothing it computes is stored, and Interleaved attempts are left out of what it learns (`interleaved: true` on a session InterleavePanel logs). Lowering the PLANNED review price is its own later pass. Built 2026-12-06 from main `d749da4` (her words: "Yes, build it"), not yet committed or merged. [`Algorithms.md`](docs/Algorithms.md#your-own-pace-pass-145), [`Decisions.md`](docs/Decisions.md#your-own-pace-pass-145-build-2026-12-06)
+- **Pass 145** — your own pace: a card says "your pace: about N min" beside "planned about N min" once there is enough timed history (a chunk's rate learned from the minutes up to its first Full pass, blended with the planned rate by how many chunks of its difficulty have been timed; a review's time as a share of the learning time, starting at 0.7 and learning from her own returns; one attempt capped at 3 times a typical one; two logs of one chunk in a day averaged when they ended in two passes and added when they were one pass), a "Your pace" panel on Progress, and a "Practice cards" panel on the first Settings page with two switches kept on this device only: the timer reminder (all pieces, on by default; a section run-through never has one) and "Show technique on Daily Practice". **Display only:** `lib/pace.js` is imported by no schedule, ladder or merge file (a test fails if it is), nothing it computes is stored, and Interleaved attempts are left out of what it learns (`interleaved: true` on a session InterleavePanel logs). Lowering the PLANNED review price was its own pass, built after it (the review price pass, below). Built 2026-12-06 from main `d749da4` (her words: "Yes, build it"), merged 2026-12-17 (PR #115, `faf7251`). [`Algorithms.md`](docs/Algorithms.md#your-own-pace-pass-145), [`Decisions.md`](docs/Decisions.md#your-own-pace-pass-145-build-2026-12-06)
+- **The review price pass** (unnumbered, built 2026-12-17 after Pass 145) — on review model 2 a review is PLANNED at 0.7 of the price of learning the chunk (`REVIEW_PRICE_SHARE`, hand-picked, her number of 2026-12-05; a return in its form and the next-day touch), read only through `reviewPriceShare(piece)` (exactly 1 on today's plan, so those pieces are unchanged) by the five readers of a review's price: the timeline, the due list, the minutes plan's simulated learner, the test helper and the practice card (planned time and timer reminder, through a `priceShare` prop that only the two live review callers pass; a revival card is also role "review" and stays at full price). **Measured: the updated plan's average practice day x0.75, busiest day x0.70, evenness 0.365 to 0.323, Holding 0.943 to 0.945; minutes-per-day plans mostly shorter (100 balanced at 30 min a day 182 to 111 days, 200 at 45 now fits), one a day or two longer (jitter); a date plan asks less a day (100 in 45 days 70 to 55).** **A minutes piece already in progress on the updated plan re-flows (its length changes on the next load, so days practised as planned can read "behind" until a Reschedule: logged open, owner the join pass).** Pass 145's pace share is a different number and is not stacked on this. 2,259 tests (17 new in `test/review-price.test.mjs`), 21 deliberate breakages (19 caught, two by design not), the seeded simulations wider. Built 2026-12-17 on branch `claude/review-price-07`; not pushed, no PR until she asks. [`Algorithms.md`](docs/Algorithms.md#a-reviews-price-on-the-updated-plan-the-review-price-pass), [`Decisions.md`](docs/Decisions.md#review-model-review-price-pass-build-2026-12-17)

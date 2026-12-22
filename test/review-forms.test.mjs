@@ -410,7 +410,9 @@ describe("[Pass 141] a piece on the new plan has no transitions or combos to do"
     assert.equal(due.form, "join");
     assert.equal(due.formChunk.kind, "transition");
     assert.equal(due.partnerIds.length, 1);
-    assert.equal(due.minutes, Math.round(due.formChunk.effort * 2.5));
+    // The review price pass: a return on the updated plan costs 0.7 of the form's learning price
+    // (the 0.7 is restated here, not read from the constant, so a change to it has to be seen).
+    assert.equal(due.minutes, Math.round(due.formChunk.effort * 2.5 * 0.7));
     assert.equal(nextReturnEffort(c, cs, p.progress), due.formChunk.effort);
     const oldPlan = { ...p, reviewModel: null };
     const oldDue = computeDueReviews(oldPlan, cs, dateOfDay(200)).find((i) => i.chunkId === c.id);

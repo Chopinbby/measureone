@@ -74,10 +74,13 @@ describe("[Pass 143] the length follows the plan played forward", () => {
   test("recorded lengths (they change only if the schedule's price or the ladder changes: re-record then)", () => {
     // Recorded 2026-11-22 with EFFORT_TO_MIN 2.5, the Pass 139 pass table and Pass 140 windows,
     // and re-recorded 2026-12-01 when the average day was allowed 10% over the budget (the
-    // third length was 121 with a strict average).
-    assert.deepEqual({ ...planOf(mk({ N: 60, mix: BAL, minutesPerDay: 30 })) }, { days: 126, fits: true });
-    assert.deepEqual({ ...planOf(mk({ N: 100, mix: BAL, minutesPerDay: 60 })) }, { days: 89, fits: true });
-    assert.deepEqual({ ...planOf(mk({ N: 100, mix: EASY, minutesPerDay: 30 })) }, { days: 104, fits: true });
+    // third length was 121 with a strict average), and again on 2026-12-17 when the review price
+    // pass made a review cost 0.7 of learning on this plan (126, 89 and 104 became 117, 88 and 106:
+    // most get shorter, and 100 mostly easy measures at 30 minutes a day two days LONGER, because
+    // whether a length fits is jittery near the shortest the ladder can finish).
+    assert.deepEqual({ ...planOf(mk({ N: 60, mix: BAL, minutesPerDay: 30 })) }, { days: 117, fits: true });
+    assert.deepEqual({ ...planOf(mk({ N: 100, mix: BAL, minutesPerDay: 60 })) }, { days: 88, fits: true });
+    assert.deepEqual({ ...planOf(mk({ N: 100, mix: EASY, minutesPerDay: 30 })) }, { days: 106, fits: true });
   });
 
   test("a plan that fits really does: played forward, the piece is learned inside it and the average day is within the budget", () => {
@@ -175,15 +178,16 @@ describe("[Pass 144] the average day may run 10% over the minutes per day (her w
   });
 
   test("a plan that fits only because of the leeway: shorter than the strict length, and its average day is over the budget by less than 10%", () => {
-    // 100 balanced measures at 45 minutes a day: a strict average needed 107 days (recorded
-    // 2026-12-01); with the band it is 89, the same length as at 60 minutes a day.
-    const piece = mk({ N: 100, mix: BAL, minutesPerDay: 45 });
+    // 100 balanced measures at 35 minutes a day: a strict average first fits at 95 days; with the
+    // band it is 88, the same length as at 60 minutes a day. (This was 45 minutes a day, 107 strict
+    // against 89, until the review price pass made reviews cheaper: at 45 the budget no longer binds.)
+    const piece = mk({ N: 100, mix: BAL, minutesPerDay: 35 });
     const plan = planOf(piece);
-    assert.deepEqual({ ...plan }, { days: 89, fits: true });
+    assert.deepEqual({ ...plan }, { days: 88, fits: true });
     const run = playMinutesPlan(planStructureOf(piece), plan.days);
     assert.ok(run.learnedDay != null && run.learnedDay <= plan.days, "every chunk is in Holding inside the plan");
-    assert.ok(average(run.minutes) > 45, `average ${average(run.minutes).toFixed(1)} is over 45, so a strict rule would not accept it`);
-    assert.ok(average(run.minutes) <= 45 * 1.1, `average ${average(run.minutes).toFixed(1)} is within 10% of 45`);
+    assert.ok(average(run.minutes) > 35, `average ${average(run.minutes).toFixed(1)} is over 35, so a strict rule would not accept it`);
+    assert.ok(average(run.minutes) <= 35 * 1.1, `average ${average(run.minutes).toFixed(1)} is within 10% of 35`);
   });
 
   test("the budget is still the person's number: nothing here changes minutesPerDay", () => {
@@ -204,7 +208,9 @@ describe("[Pass 143] six months is the limit", () => {
   });
 
   test("no plan is longer than six months, whatever the piece", () => {
-    for (const piece of [mk({ N: 400, mix: BAL, minutesPerDay: 15 }), mk({ N: 200, mix: BAL, minutesPerDay: 45 }), mk({ N: 100, mix: BAL, minutesPerDay: 5 })]) {
+    // (200 balanced measures at 45 minutes a day was the middle case until the review price pass:
+    // with cheaper reviews it fits, at 172 days, so a piece that still does not fit stands in.)
+    for (const piece of [mk({ N: 400, mix: BAL, minutesPerDay: 15 }), mk({ N: 300, mix: BAL, minutesPerDay: 45 }), mk({ N: 100, mix: BAL, minutesPerDay: 5 })]) {
       const plan = planOf(piece);
       assert.ok(plan.days <= MAX_MINUTES_PLAN_DAYS);
       assert.equal(plan.days, MAX_MINUTES_PLAN_DAYS);

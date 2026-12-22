@@ -1400,7 +1400,8 @@ earlier plan (Pass 144 left it so, on the owner's word, until she has used the u
 
 ## 23. Your own pace and the Practice cards switches (Pass 145)
 
-**On a practice card.** Beside the timer a card says "planned about 30 min". Once you have timed enough of your own practice it adds "your pace: about 36 min".
+**On a practice card.** Beside the timer a card says "planned about 30 min" (for a chunk you are learning; for a review of a piece on the updated review plan it says
+about 0.7 of that, "planned about 21 min", and the timer reminder follows it, never sooner than 5 minutes). Once you have timed enough of your own practice it adds "your pace: about 36 min".
 For a chunk you haven't passed yet that is how long chunks like it have taken you (a chunk you've already started shows the same whole figure, never a "time
 left"); for a chunk
 you have already passed (a review) it is how long that chunk took you to learn, shortened the way reviews usually go. It shows before you log anything on the

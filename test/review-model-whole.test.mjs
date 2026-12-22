@@ -71,10 +71,12 @@ describe("[Pass 144] the recorded grid: 18 plans on the real code, run-throughs 
   test("the early run-throughs cost a few percent of the time a learner really spends, not more", () => {
     // Pass 142 reported 6% to 23%: that was a share of the plan's DESIGNED minutes (what the
     // timeline shows before anything is logged), which are about a quarter of what a learner
-    // does (Decisions.md, Pass 144). Against the minutes actually done it is 2% to 4%.
+    // does (Decisions.md, Pass 144). Against the minutes actually done it was 2% to 4%; the
+    // review price pass (reviews at 0.7 of learning, 2026-12-17) makes the same run-throughs a
+    // slightly larger share of a lighter total: 1.4% to 6.0%, mean 3.3% (2.5% mean, 4.5% max before).
     const shares = results.map((r) => (r.next.withRT.hours - r.next.plain.hours) / r.next.withRT.hours);
     assert.ok(mean(shares) <= 0.04, `mean ${mean(shares).toFixed(3)}`);
-    assert.ok(Math.max(...shares) <= 0.06, `max ${Math.max(...shares).toFixed(3)}`);
+    assert.ok(Math.max(...shares) <= 0.065, `max ${Math.max(...shares).toFixed(3)}`);
   });
 
   test("more chunks end in Holding than on today's plan overall, and almost all do on plans of 30 or 120 days", () => {

@@ -1362,7 +1362,8 @@ function computeEffectiveTimeline(piece, chunkSet, marker, options = {}) {
   // dropped by snapOrDrop — not a crash, but a real review quietly
   // vanishing from the rescheduled plan.
   const originalStartDate = piece.startDate || todayISODate();
-  const subPiece = { ...piece, daysToLearn: remainingDayCount, startDate: addDaysISO(originalStartDate, asOfDay - 1) };
+  const { keptPlan: _kept, ...basePiece } = piece;
+  const subPiece = { ...basePiece, daysToLearn: remainingDayCount, startDate: addDaysISO(originalStartDate, asOfDay - 1) };
   const subChunkSet = {
     practiceChunks: remainingChunks,
     transitions: remainingTransitions,
@@ -1377,6 +1378,25 @@ function computeEffectiveTimeline(piece, chunkSet, marker, options = {}) {
     ...original.days.slice(0, asOfDay - 1),
     ...sub.days.map((d, i) => ({ ...d, dayNumber: asOfDay + i })),
   ];
+  // Pass 151: the remainder only places what has not been practiced, so the
+  // later reviews of practiced chunks would drop off the plan. A marker written
+  // by a settings change (`keepsPast`) carries them over from the full plan.
+  if (marker.keepsPast) {
+    const share = reviewPriceShare(piece);
+    for (let i = asOfDay - 1; i < mergedDays.length; i++) {
+      const extra = original.days[i].reviewChunkIds.filter(
+        (id) =>
+          chunkById[id] &&
+          !remainingIds.has(id) &&
+          ((piece.progress[id] || {}).sessions || []).length > 0 &&
+          !mergedDays[i].reviewChunkIds.includes(id) &&
+          mergedDays[i].type === "learning"
+      );
+      if (!extra.length) continue;
+      const added = extra.reduce((sum, id) => sum + chunkById[id].effort * EFFORT_TO_MIN * share, 0);
+      mergedDays[i] = { ...mergedDays[i], reviewChunkIds: [...mergedDays[i].reviewChunkIds, ...extra], minutes: Math.round(mergedDays[i].minutes + added) };
+    }
+  }
 
   // `sub` is a whole plan in its own right: its day numbers restart at 1,
   // where 1 means asOfDay. `mergedDays` above already re-bases them;
@@ -1415,7 +1435,190 @@ function computeEffectiveTimeline(piece, chunkSet, marker, options = {}) {
 }
 
 export function getEffectiveTimeline(piece, chunkSet, options = {}) {
-  return computeEffectiveTimeline(piece, chunkSet, piece.rescheduleMarker, options);
+  return withKeptDays(computeEffectiveTimeline(piece, chunkSet, piece.rescheduleMarker, options), piece, chunkSet);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Pass 151: today and past days stay as they were                    */
+/* ------------------------------------------------------------------ */
+
+// No day's task list is stored: the whole plan is worked out from the piece's
+// settings every time. So a difficulty or settings change used to rewrite today
+// (and past days). Just before such a change, `applyPlanChange` saves days 1 to
+// today on the piece as `keptPlan` ({ throughDay, days, efforts }), and the new
+// plan starts tomorrow. `keptPlan` is absent until then and never added by a
+// load. `efforts` keeps each kept task's price, so "planned about N min" on a
+// kept card does not move either.
+
+// The kept day objects are laid over the computed ones, on copies (callers
+// mutate the lists). `introducedDay` follows the kept days, except for a chunk
+// the current reschedule marker has placed again, which keeps its new day.
+function withKeptDays(timeline, piece, chunkSet) {
+  const kept = piece.keptPlan;
+  if (!kept || !Array.isArray(kept.days)) return timeline;
+  const through = Math.min(kept.throughDay, kept.days.length, timeline.days.length);
+  if (!(through >= 1)) return timeline;
+  const days = timeline.days.map((d, i) => (i < through ? copyDay(kept.days[i]) : d));
+  const replaced = new Set(piece.rescheduleMarker ? piece.rescheduleMarker.remainingChunkOrder : []);
+  const introducedDay = { ...timeline.introducedDay };
+  days.slice(0, through).forEach((d) => {
+    [...d.newChunkIds, ...d.specialChunkIds].forEach((id) => {
+      if (!replaced.has(id)) introducedDay[id] = d.dayNumber;
+    });
+  });
+  return { ...timeline, days, introducedDay };
+}
+
+function copyDay(d) {
+  return { ...d, newChunkIds: [...d.newChunkIds], specialChunkIds: [...d.specialChunkIds], reviewChunkIds: [...d.reviewChunkIds] };
+}
+
+// What a task cost on a kept day, or null when `day` is not a kept day.
+export function keptEffortFor(piece, chunkId, day) {
+  const kept = piece && piece.keptPlan;
+  if (!kept || !kept.efforts || !(day <= kept.throughDay)) return null;
+  const effort = Number(kept.efforts[chunkId]);
+  return Number.isFinite(effort) && effort > 0 ? effort : null;
+}
+
+export function hasLoggedPractice(piece) {
+  return Object.values(piece.progress || {}).some((e) => e && e.sessions && e.sessions.length > 0);
+}
+
+// Fields that move the schedule's pacing. Changing one re-places missed work as
+// well (what a Settings save always did); any other change leaves missed work
+// on its day. A minutes-a-day plan's length is worked out from the piece, so a
+// new rating changes it without being a change of pace: only the person's own
+// number counts there.
+const pacingFieldsFor = (piece) =>
+  piece.scheduleMode === "minutes"
+    ? ["minutesPerDay", "practiceDaysPerWeek", "scheduleMode"]
+    : ["targetDate", "daysToLearn", "practiceDaysPerWeek", "scheduleMode"];
+// A change to one of these replaces the chunks or renumbers the days, so there
+// is nothing to keep: the new plan applies at once.
+const REPLACES_PLAN_FIELDS = ["totalMeasures", "chunkMode", "customChunkSize", "startDate"];
+
+function idsOn(days) {
+  return days.flatMap((d) => [...d.newChunkIds, ...d.specialChunkIds, ...d.reviewChunkIds]);
+}
+
+function sameDays(a, aChunks, b, bChunks) {
+  const describe = (timeline, chunkSet) => {
+    const effort = Object.fromEntries(chunkSet.all.map((c) => [c.id, c.effort]));
+    return JSON.stringify(
+      timeline.days.map((d) => [
+        d.type,
+        d.minutes,
+        d.newChunkIds.map((id) => [id, effort[id]]),
+        d.specialChunkIds.map((id) => [id, effort[id]]),
+        d.reviewChunkIds.map((id) => [id, effort[id]]),
+      ])
+    );
+  };
+  return describe(a, aChunks) === describe(b, bChunks);
+}
+
+// The piece to save when a change to `before` would produce `after`. `after`
+// carries `before`'s marker and keptPlan.
+//   { kind: "same" }     the plan does not move: keep `after` as it is.
+//   { kind: "now" }      nothing to keep (nothing logged, chunks replaced, or no
+//                        later day left): the caller saves as it always did.
+//   { kind: "tomorrow" } `piece` keeps days 1 to today and re-plans from the next.
+export function applyPlanChange(before, after) {
+  if (REPLACES_PLAN_FIELDS.some((f) => before[f] !== after[f])) {
+    const { keptPlan, ...rest } = after;
+    return { kind: "now", piece: rest };
+  }
+  const beforeChunks = generateAllChunks(before);
+  const beforeTimeline = getEffectiveTimeline(before, beforeChunks);
+  const afterChunks = generateAllChunks(after);
+  const afterTimeline = getEffectiveTimeline(after, afterChunks);
+  if (sameDays(beforeTimeline, beforeChunks, afterTimeline, afterChunks)) return { kind: "same", piece: after };
+  if (!hasLoggedPractice(before)) {
+    const { keptPlan, ...rest } = after;
+    return { kind: "now", piece: rest };
+  }
+
+  const today = elapsedDay(before);
+  const through = Math.min(today, beforeTimeline.days.length);
+  if (!(through >= 1) || afterTimeline.days.length <= through) return { kind: "now", piece: after };
+
+  const keptDays = beforeTimeline.days.slice(0, through).map(copyDay);
+  const effortById = Object.fromEntries(beforeChunks.all.map((c) => [c.id, c.effort]));
+  const efforts = {};
+  idsOn(keptDays).forEach((id) => {
+    const already = keptEffortFor(before, id, before.keptPlan ? before.keptPlan.throughDay : 0);
+    const effort = already != null ? already : effortById[id];
+    if (effort != null) efforts[id] = effort;
+  });
+
+  // The rest of the plan is a reschedule of what has not been practiced, from
+  // tomorrow. A plan already past its end has no tomorrow inside it, so the
+  // remainder starts today, after the kept days.
+  const pacing = pacingFieldsFor(after).some((f) => before[f] !== after[f]);
+  // What a kept day still owes: a task an earlier reschedule moved off that day
+  // is not on it any more, and must be placed again like any other.
+  const beforeById = Object.fromEntries(beforeChunks.all.map((c) => [c.id, c]));
+  const listed = new Set(
+    keptDays.flatMap((d) => {
+      const moved = movedIdsForDay(d, before, beforeById);
+      return [...d.newChunkIds, ...d.specialChunkIds].filter((id) => !moved.has(id));
+    })
+  );
+  const todays = through === today ? keptDays[through - 1] : null;
+  const onToday = new Set(todays ? [...todays.newChunkIds, ...todays.specialChunkIds] : []);
+  const stays = pacing ? onToday : listed;
+  const untouched = (id) => ((after.progress[id] || {}).doneDays || []).length === 0;
+  const marker = {
+    asOfDay: today === through ? today + 1 : today,
+    remainingChunkOrder: afterChunks.practiceChunks.map((c) => c.id).filter((id) => untouched(id) && !stays.has(id)),
+    remainingConnectorIds: computeRemainingConnectorIds(after, afterChunks).filter((id) => !stays.has(id)),
+    previous: before.rescheduleMarker || null,
+    ...(pacing ? {} : { keepsPast: true }),
+  };
+  return {
+    kind: "tomorrow",
+    piece: { ...after, rescheduleMarker: marker, keptPlan: { throughDay: through, days: keptDays, efforts } },
+  };
+}
+
+// The piece as a reschedule leaves it. `marker` is the remainder as
+// computeRescheduleRemainder worked it out; `extend` is the longer plan, when
+// the reschedule also extends it. Also restarts the 14-day no-practice reminder.
+export function withReschedule(piece, marker, extend = {}, today = todayISODate()) {
+  const longer = { ...piece, ...extend };
+  const chunkSet = generateAllChunks(longer);
+  const timeline = getEffectiveTimeline(longer, chunkSet);
+  const placed = placeRemainder(longer, timeline, marker, {
+    practicedToday: longer.lastLoggedAt === today,
+    lastDay: timeline.days.length,
+  });
+  const next = { ...longer, rescheduleMarker: placed.marker, reminderResetAt: today };
+  if (placed.keptPlan) next.keptPlan = placed.keptPlan;
+  else if ("keptPlan" in piece) next.keptPlan = null;
+  return next;
+}
+
+// A reschedule made on a day already practiced starts tomorrow, leaving today's
+// list alone. Otherwise it starts today, and any kept copy of today gives way.
+// `practicedToday` is passed in so this never reads the clock for it.
+export function placeRemainder(piece, timeline, marker, { practicedToday, lastDay }) {
+  const today = elapsedDay(piece);
+  if (practicedToday && today < lastDay && today <= timeline.days.length) {
+    const day = timeline.days[today - 1];
+    const onToday = new Set([...day.newChunkIds, ...day.specialChunkIds]);
+    const next = {
+      ...marker,
+      asOfDay: today + 1,
+      remainingChunkOrder: marker.remainingChunkOrder.filter((id) => !onToday.has(id)),
+      remainingConnectorIds: (marker.remainingConnectorIds || []).filter((id) => !onToday.has(id)),
+    };
+    return { marker: next, keptPlan: { throughDay: today, days: timeline.days.slice(0, today).map(copyDay), efforts: (piece.keptPlan && piece.keptPlan.efforts) || {} } };
+  }
+  const kept = piece.keptPlan;
+  if (!kept || kept.throughDay < marker.asOfDay) return { marker, keptPlan: kept };
+  const through = marker.asOfDay - 1;
+  return { marker, keptPlan: through >= 1 ? { ...kept, throughDay: through, days: kept.days.slice(0, through) } : null };
 }
 
 // A review whose due date has passed sits on its original bounded-timeline
@@ -1619,6 +1822,57 @@ export function insertSplitHalfIntoMarkerChain(marker, firstHalfId, secondHalfId
   };
 }
 
+// What to tell someone before they change something that moves the plan
+// (Pass 151): whether the plan moves, and when. Null during a revival, which has
+// no calendar plan. Must stay true to applyPlanChange and splitPlan above and
+// below.
+export function planChangeNote(piece, change) {
+  if (isInRevival(piece)) return null;
+  const practiced = hasLoggedPractice(piece);
+  if (change === "difficulty") {
+    return practiced
+      ? "A new difficulty changes your plan from tomorrow. Today and past days stay as they are."
+      : "A new difficulty changes your plan right away, because nothing is logged yet.";
+  }
+  const rebuilds = { chunkSize: "chunk size", measureCount: "measure count", startDate: "start date" }[change];
+  if (rebuilds) {
+    return practiced
+      ? `A new ${rebuilds} rebuilds your whole plan as soon as you save, including today and past days.`
+      : `A new ${rebuilds} rebuilds your plan as soon as you save.`;
+  }
+  return "Splitting changes your plan right away, and can change today's tasks.";
+}
+
+// Splitting a chunk, as the plan sees it (Pass 151). A day already shown keeps
+// the same measures, now as two cards. The marker is only re-taken from today
+// when it is a real reschedule and today isn't being kept: re-taking it
+// otherwise would drop the second half from today and move missed work.
+export function splitPlan(piece, chunkSet, timeline, firstHalfId, secondHalfId) {
+  const kept = piece.keptPlan;
+  const marker = piece.rescheduleMarker;
+  const retake = marker && !marker.keepsPast && !(kept && kept.throughDay >= elapsedDay(piece));
+  const base = retake ? computeRescheduleRemainder(piece, chunkSet, timeline).marker || marker : marker;
+  const patch = { rescheduleMarker: base ? insertSplitHalfIntoMarkerChain(base, firstHalfId, secondHalfId) : marker };
+  if (!kept) return patch;
+  const withHalf = (ids) => ids.flatMap((id) => (id === firstHalfId ? [id, secondHalfId] : [id]));
+  const efforts = { ...kept.efforts };
+  if (efforts[firstHalfId] != null) {
+    efforts[firstHalfId] /= 2;
+    efforts[secondHalfId] = efforts[firstHalfId];
+  }
+  patch.keptPlan = {
+    ...kept,
+    efforts,
+    days: kept.days.map((d) => ({
+      ...d,
+      newChunkIds: withHalf(d.newChunkIds),
+      specialChunkIds: withHalf(d.specialChunkIds),
+      reviewChunkIds: withHalf(d.reviewChunkIds),
+    })),
+  };
+  return patch;
+}
+
 // Per-day completion status for a single timeline day, relative to
 // currentDay: "future" | "done" | "behind" | "empty". Pure and side-effect
 // free, written once (Pass 45) specifically so Pass 46 (Timeline tab) can
@@ -1688,7 +1942,8 @@ export function classifyDayCompletion(day, piece, currentDay, chunkById = {}) {
   // and to EARLIER completions only: a chunk done on a later day than its
   // placement was late, and the day stays behind, exactly as before. Without a
   // marker nothing changes.
-  const marker = piece.rescheduleMarker;
+  let marker = piece.rescheduleMarker;
+  while (marker && marker.keepsPast && day.dayNumber < marker.asOfDay) marker = marker.previous;
   const introOrConnectorIds = new Set([...day.newChunkIds, ...day.specialChunkIds]);
   const doneEarlier = (id) =>
     marker != null &&
@@ -1778,7 +2033,10 @@ export function classifyDayCompletion(day, piece, currentDay, chunkById = {}) {
 // alongside the item that was actually still due, and nothing had ever
 // filtered it out on its own.
 export function movedIdsForDay(day, piece, chunkById = {}) {
-  const marker = piece.rescheduleMarker;
+  // Pass 151: a marker written by a settings change that left past days alone
+  // does not mark anything on them as moved; the one before it still does.
+  let marker = piece.rescheduleMarker;
+  while (marker && marker.keepsPast) marker = marker.previous;
   const ids = [...day.newChunkIds, ...day.specialChunkIds, ...day.reviewChunkIds];
   if (marker == null || day.dayNumber >= marker.asOfDay || !ids.length) return new Set();
   const introOrConnectorIds = new Set([...day.newChunkIds, ...day.specialChunkIds]);
@@ -2332,6 +2590,11 @@ export function shouldShowScheduleBanner(piece, chunkSet, timeline, behindCount)
   return behindCount > 0;
 }
 
+// Whole days since anything was logged, or null when nothing ever was.
+export function daysSinceLastLogged(piece, today = todayISODate()) {
+  return piece.lastLoggedAt ? daysBetweenInclusive(piece.lastLoggedAt, today) - 1 : null;
+}
+
 // A weekly-escalating "this plan has stalled" reminder — distinct from
 // computeRevivalTriggers' 60-day staleness reason (lib/revival.js), which
 // (as of this same change) only fires once a piece's plan is actually
@@ -2362,8 +2625,11 @@ export function computeAbandonedPlanReminder(piece, chunkSet, timeline) {
   if (!piece.lastLoggedAt) return null;
   if (isPlanActuallyComplete(piece, chunkSet, timeline)) return null;
 
-  const daysSinceLogged = daysBetweenInclusive(piece.lastLoggedAt, todayISODate()) - 1;
-  if (daysSinceLogged < 14) return null;
+  const daysSinceLogged = daysSinceLastLogged(piece);
+  // Pass 151: rescheduling or changing the target date counts the 14 days
+  // again from that day. The number shown is still the days since a session.
+  const since = piece.reminderResetAt > piece.lastLoggedAt ? piece.reminderResetAt : piece.lastLoggedAt;
+  if (daysBetweenInclusive(since, todayISODate()) - 1 < 14) return null;
 
   const milestoneDays = Math.floor(daysSinceLogged / 7) * 7;
   const targetDatePassed = elapsedDay(piece) > timeline.days.length;

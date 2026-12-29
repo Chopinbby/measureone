@@ -161,6 +161,7 @@ export function TodayTab({
   onUnlogColdStart,
   onSetOverallConfidence,
   onReschedule,
+  onPausePiece,
   onReassessRange,
   onSetMemoryAnchor,
   onInterleaveRiskChange,
@@ -666,6 +667,7 @@ export function TodayTab({
         timeline={timeline}
         realCurrentDay={realCurrentDay}
         onReschedule={onReschedule}
+        onPausePiece={onPausePiece}
         // Already on the earliest behind day: "Go to Day N" would jump nowhere,
         // so hide it (and, via the banner's own hasCatchUp check, the "or pick
         // up where you left off" half of its copy). Done here rather than in
@@ -895,7 +897,7 @@ export function TodayTab({
           return block (revival is an early return above); explicitly
           excluded from Interleaved mode per direct request, unlike
           ReassessPanel just above, which stays available there too. */}
-      {viewMode !== "interleave" && <SplitChunkPanel chunks={splitEligibleChunks} onSplitChunk={onSplitChunk} />}
+      {viewMode !== "interleave" && <SplitChunkPanel piece={piece} chunks={splitEligibleChunks} onSplitChunk={onSplitChunk} />}
     </div>
   );
 }

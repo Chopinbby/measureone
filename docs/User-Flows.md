@@ -319,9 +319,25 @@ practice items, or pause this plan?" with both actions offered directly —
 Reschedule opens the same dialog as item 3 above; Pause sets the piece to
 `"paused"` immediately, no dialog. The displayed day count holds steady
 for a week at a time (14, then 21, then 28, ...) rather than changing
-daily. This can appear alongside `ScheduleBanner` — they're independent
-conditions and a piece can meet both at once. See
+daily. **Since Pass 151 only one of the two banners is shown**: a piece that is
+behind gets the behind banner alone, which says how long since anything was
+logged and carries both "Reschedule remaining days" and "Pause this plan".
+Rescheduling or changing the target date clears the quiet banner until another
+14 days pass with nothing logged. See
 [Algorithms.md](Algorithms.md#the-abandoned-plan-reminder-pass-83).
+
+**A short note says when (Pass 151).** Beside the difficulty grid, the chunk
+size choice, the measure count and the start date in Settings, in the "Reassess difficulty" form and in "Split a
+chunk", one line says when the plan will change. It is not shown during a
+revival.
+
+**Changing a setting does not change today (Pass 151).** After practice has been
+logged, a new difficulty rating, a new date or another plan setting leaves
+today's tasks and time estimate, and every earlier day, as they were, and takes
+effect from tomorrow. With nothing logged yet, or after a change of measure
+count, chunk size or start date, it applies at once. A reschedule asked for on a
+day with practice already logged starts tomorrow. See
+[Algorithms.md](Algorithms.md#what-stays-put-when-a-setting-changes-pass-151).
 
 4. Confirming sets `piece.rescheduleMarker` (and, when the dialog offered an
    extension, `daysToLearn`/`targetDate` too); `getEffectiveTimeline` then

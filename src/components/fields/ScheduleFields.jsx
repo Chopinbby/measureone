@@ -16,7 +16,7 @@ const PRACTICE_DAYS_OPTIONS = Array.from(
   (_, i) => MIN_PRACTICE_DAYS_PER_WEEK + i
 );
 
-export function ScheduleFields({ draft, set, isRevival = false }) {
+export function ScheduleFields({ draft, set, isRevival = false, chunkSizeNote = null, startDateNote = null }) {
   const chunkSet = useMemo(
     () => generateAllChunks(draft),
     [
@@ -115,6 +115,7 @@ export function ScheduleFields({ draft, set, isRevival = false }) {
         Day 1 of this plan. Defaults to today. Set it earlier if you're already partway through,
         or later to start it in the future.
       </p>
+      {startDateNote}
 
       <div className="field">
         <span>Which is fixed?</span>
@@ -252,6 +253,7 @@ export function ScheduleFields({ draft, set, isRevival = false }) {
         <p className="wizard-hint" style={{ marginTop: 8 }}>
           This determines how many measures will be assigned per practice task.
         </p>
+        {chunkSizeNote}
         {draft.chunkMode === "auto" ? (
           <p className="wizard-hint">
             {draft.totalMeasures} measures → chunks of {autoChunkSize(draft.totalMeasures)} measures

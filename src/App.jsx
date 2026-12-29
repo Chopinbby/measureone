@@ -47,7 +47,7 @@ import {
   splitPracticeChunk,
   splitPointsAfterStructureEdit,
 } from "./lib/chunking";
-import { getEffectiveTimeline, withLiveReviewStatus, computeRescheduleRemainder, planRescheduleForPieces, findStuckBehindPieces, estimateRescheduleFit, computeMinutesModeAutoExtend, isPlanActuallyComplete, computeReschedulePastPlanExtension, insertSplitHalfIntoMarkerChain, tier1DoneAfterSession, ladderContextFor, isReviewModelV2 } from "./lib/scheduling";
+import { getEffectiveTimeline, withLiveReviewStatus, computeRescheduleRemainder, planRescheduleForPieces, findStuckBehindPieces, estimateRescheduleFit, computeMinutesModeAutoExtend, isPlanActuallyComplete, computeReschedulePastPlanExtension, splitPlan, tier1DoneAfterSession, ladderContextFor, isReviewModelV2, applyPlanChange, withReschedule, placeRemainder } from "./lib/scheduling";
 import { pieceWithReviewModel } from "./lib/minutesPlan";
 import { computeRevivalPlan, isInRevival } from "./lib/revival";
 import { computeLadderAdvance, applyRunThroughFlag, withDueByDate, dueBySnapshot, restoreDueByFromSnapshot } from "./lib/ladder";
@@ -2971,10 +2971,12 @@ export default function App() {
     // through to the pre-existing behavior, since a chunk id from before
     // that edit may not even exist anymore (migrateOrphanedProgress, above,
     // is what handles reattaching progress in that case).
+    //
+    // Pass 151: once something has been logged, a change that moves the plan
+    // keeps today and past days and applies from tomorrow (applyPlanChange,
+    // lib/scheduling.js), and a change that moves nothing leaves the marker as it
+    // is. The paragraph above is what still happens when there is nothing to keep.
     const scheduleOnlyEdit = CHUNK_STRUCTURE_FIELDS.every((f) => updated[f] === piece[f]);
-    const rescheduleMarker = scheduleOnlyEdit
-      ? computeRescheduleRemainder(piece, chunkSet, timeline).marker
-      : null;
 
     // Pass 97 — a structural edit can invalidate existing split points.
     // splitPointsAfterStructureEdit (lib/chunking.js) decides which survive:
@@ -3005,7 +3007,18 @@ export default function App() {
       chunkSplitPoints = kept;
     }
 
-    updatePiece(ensureWorkId({ ...updated, progress, rescheduleMarker, chunkSplitPoints }));
+    const change = applyPlanChange(piece, { ...updated, progress, chunkSplitPoints });
+    let saved = change.piece;
+    if (change.kind === "now") {
+      const rescheduleMarker = scheduleOnlyEdit
+        ? computeRescheduleRemainder(piece, chunkSet, timeline).marker
+        : null;
+      saved = { ...saved, rescheduleMarker };
+    }
+    // Moving the target date counts the no-practice reminder's 14 days again.
+    if (updated.targetDate !== piece.targetDate) saved = { ...saved, reminderResetAt: todayISODate() };
+
+    updatePiece(ensureWorkId(saved));
     setEditDraftState(null);
     setSettingsEditing(false);
   };
@@ -3616,23 +3629,14 @@ export default function App() {
     );
     if (!ok) return;
 
-    // Snapshotted from the pre-split piece/chunkSet/timeline — the same
-    // "what's actually still untouched" computation every other
-    // reschedule-marker constructor uses (see
-    // docs/Algorithms.md#rescheduling). A structural edit would normally
-    // null rescheduleMarker outright (handleSavePiece above); that would
-    // discard real reschedule history, so a split instead re-snapshots it
-    // fresh, same as a pacing-only Settings edit already does.
-    const remainder = piece.rescheduleMarker ? computeRescheduleRemainder(piece, chunkSet, timeline) : null;
-
+    // A structural edit would normally null rescheduleMarker outright
+    // (handleSavePiece above); that would discard real reschedule history, so
+    // a split patches the plan instead (splitPlan, lib/scheduling.js).
     updatePiece((p) => {
       const result = splitPracticeChunk(p, chunkId);
       if (!result) return p;
       const { chunkSplitPoints, progress, firstHalfId, secondHalfId } = result;
-      const rescheduleMarker = remainder
-        ? insertSplitHalfIntoMarkerChain(remainder.marker, firstHalfId, secondHalfId)
-        : p.rescheduleMarker;
-      return { ...p, chunkSplitPoints, progress, rescheduleMarker };
+      return { ...p, chunkSplitPoints, progress, ...splitPlan(p, chunkSet, timeline, firstHalfId, secondHalfId) };
     });
   };
 
@@ -3993,7 +3997,7 @@ export default function App() {
   // now on (lib/minutesPlan.js), so Settings does not show the old length until
   // the next load; a piece planned by days gets the switch and nothing else.
   const handleSetReviewModel = (model) => {
-    updatePiece((p) => pieceWithReviewModel(p, model));
+    updatePiece((p) => applyPlanChange(p, pieceWithReviewModel(p, model)).piece);
   };
 
   const handleUpdateRevival = (patch) => {
@@ -4069,7 +4073,7 @@ export default function App() {
 
     const activeTarget = rescheduleTargets.find((t) => t.pieceId === activePieceId);
     if (activeTarget) {
-      updatePiece((p) => ({ ...p, rescheduleMarker: activeTarget.marker, ...extendPatch(activeTarget.extend) }));
+      updatePiece((p) => withReschedule(p, activeTarget.marker, extendPatch(activeTarget.extend)));
     }
 
     const saved = {};
@@ -4081,7 +4085,7 @@ export default function App() {
         if (!current) return;
         // Pass 126 follow-up: through the same stamping updatePiece does, so a target date moved
         // here carries a dated note (lib/settingTimes.js, pieceWithChange). It used to carry none.
-        const next = pieceWithChange(current, { rescheduleMarker: marker, ...extendPatch(extend) });
+        const next = pieceWithChange(current, withReschedule(current, marker, extendPatch(extend)));
         if (writePieceDirect(pieceId, next).ok) saved[pieceId] = next;
         else failedNames.push(current.name || "Untitled piece");
       });
@@ -4123,12 +4127,12 @@ export default function App() {
     if (!rescheduleSuggestion || !rescheduleTargets.length) return;
     const activeTarget = rescheduleTargets.find((t) => t.pieceId === activePieceId);
     if (!activeTarget) return;
-    updatePiece((p) => ({
-      ...p,
-      ...(rescheduleSuggestion.targetDate ? { targetDate: rescheduleSuggestion.targetDate } : {}),
-      daysToLearn: rescheduleSuggestion.daysToLearn,
-      rescheduleMarker: activeTarget.marker,
-    }));
+    updatePiece((p) =>
+      withReschedule(p, activeTarget.marker, {
+        ...(rescheduleSuggestion.targetDate ? { targetDate: rescheduleSuggestion.targetDate } : {}),
+        daysToLearn: rescheduleSuggestion.daysToLearn,
+      })
+    );
     // Pass 74: same "land back on today" reset as handleConfirmReschedule.
     setDayOverride(null);
     closeRescheduleModal();
@@ -4164,7 +4168,8 @@ export default function App() {
       for (let m = from; m <= to; m++) {
         if (m >= 1 && m <= measureDifficulty.length) measureDifficulty[m - 1] = levelNum;
       }
-      return { ...p, measureDifficulty };
+      // Pass 151: today's tasks stay as they are; the new plan starts tomorrow.
+      return applyPlanChange(p, { ...p, measureDifficulty }).piece;
     });
   };
 
@@ -4213,7 +4218,19 @@ export default function App() {
     // reschedule, forever, no matter how many times the piece was
     // rescheduled again (confirmed, reported precisely). computeRescheduleRemainder
     // checks the connector directly instead of guessing from its neighbors.
-    const { remainingChunkIds, remainingConnectorIds, marker } = computeRescheduleRemainder(piece, chunkSet, timeline);
+    const remainder = computeRescheduleRemainder(piece, chunkSet, timeline);
+    const { marker } = remainder;
+    // Pass 151: on a day already practiced the new plan starts tomorrow, so what
+    // is on today's list stays there and is not counted as moving.
+    const placed = marker
+      ? placeRemainder(piece, timeline, marker, { practicedToday: piece.lastLoggedAt === todayISODate(), lastDay: timeline.days.length }).marker
+      : null;
+    const remainingChunkIds = placed ? placed.remainingChunkOrder : remainder.remainingChunkIds;
+    const remainingConnectorIds = placed ? placed.remainingConnectorIds : remainder.remainingConnectorIds;
+    if (marker && !remainingChunkIds.length && !remainingConnectorIds.length) {
+      window.alert("Everything left to move is on today's list, which stays as it is. Reschedule again tomorrow if any of it is still open.");
+      return;
+    }
     if (!marker) {
       // Genuinely nothing to do: every practice chunk has been introduced
       // AND no connector is both untouched and overdue. isPlanActuallyComplete's
@@ -4231,7 +4248,7 @@ export default function App() {
       piece,
       practiceChunks,
       timeline,
-      realCurrentDay,
+      placed.asOfDay > marker.asOfDay ? placed.asOfDay : realCurrentDay,
       remainingChunkIds,
       [...chunkSet.transitions, ...chunkSet.combos],
       remainingConnectorIds
@@ -4893,6 +4910,7 @@ export default function App() {
                 realCurrentDay={realCurrentDay}
                 onSelectDay={handleSelectDay}
                 onReschedule={handleReschedule}
+                onPausePiece={() => handleSetPieceStatus("paused")}
               />
             )}
             {activeTab === "map" && (
@@ -4934,6 +4952,7 @@ export default function App() {
                 onUnlogColdStart={handleUnlogColdStart}
                 onSetOverallConfidence={handleSetManualOverallConfidence}
                 onReschedule={handleReschedule}
+                onPausePiece={() => handleSetPieceStatus("paused")}
                 onReassessRange={handleReassessRange}
                 onSetMemoryAnchor={handleSetMemoryAnchor}
                 onInterleaveRiskChange={setInterleaveRisk}

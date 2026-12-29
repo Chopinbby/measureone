@@ -3,7 +3,7 @@ import { formatRange, mergeRanges, formatMinutes } from "../../lib/utils";
 import { classifyDayCompletion, classifyDayEmptyState, movedIdsForDay, isReviewModelV2 } from "../../lib/scheduling";
 import { ScheduleBanner } from "../ScheduleBanner";
 
-export function TimelineTab({ chunks, chunkSet, timeline, piece, currentDay, realCurrentDay, onSelectDay, onReschedule }) {
+export function TimelineTab({ chunks, chunkSet, timeline, piece, currentDay, realCurrentDay, onSelectDay, onReschedule, onPausePiece }) {
   const chunkById = Object.fromEntries(chunks.map((c) => [c.id, c]));
   const mergedRangesFor = (ids) => mergeRanges(ids.map((id) => chunkById[id]));
   const weeks = [];
@@ -19,7 +19,7 @@ export function TimelineTab({ chunks, chunkSet, timeline, piece, currentDay, rea
         </p>
       </div>
 
-      <ScheduleBanner piece={piece} chunkSet={chunkSet} timeline={timeline} realCurrentDay={realCurrentDay} onReschedule={onReschedule} />
+      <ScheduleBanner piece={piece} chunkSet={chunkSet} timeline={timeline} realCurrentDay={realCurrentDay} onReschedule={onReschedule} onPausePiece={onPausePiece} />
 
       {weeks.map((week, wi) => (
         <div key={wi} className="panel">

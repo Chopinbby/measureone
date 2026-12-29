@@ -1719,6 +1719,50 @@ one.**
   judged only on what's still owed on it" (fail on the old logic — checked).
   See [Algorithms.md](Algorithms.md#half-done-half-moved-days-a-day-is-judged-only-on-whats-still-owed).
 
+### Today stays put, one banner (Pass 151, 2026-12-28)
+
+**Reported:** day 1 showed one task (a Difficult chunk). After practicing it and
+lowering the rating to Challenging, other measures appeared the same day with a
+new time estimate. Cause: the plan is worked out from current settings, and a
+Settings save also re-planned from today.
+
+**Decided (her word, "Go ahead with all four"):**
+1. A piece with nothing logged yet applies a change at once.
+2. A reschedule on a day with practice logged starts tomorrow, else today.
+3. A change of measure count or chunk size still applies at once.
+4. The fix may touch Timeline, Daily Practice, the practice card and the backup
+   and sync files.
+
+**Also decided while building:** a start-date change applies at once (the day
+numbers themselves move). A change that is not about pacing does not move missed
+work; a pacing change does, as a Settings save did before.
+
+**Added the same day at her request:** a one-line warning beside difficulty,
+chunk size, measure count, start date and Split a chunk, saying when the plan
+will change (`planChangeNote`).
+
+**Left open.**
+- Splitting a chunk goes through `splitPlan`: both halves stay on today and
+  missed days stay behind (found in review and fixed). Not tried in the app.
+- Splitting a chunk on a piece that has no saved days (no setting changed
+  since practice began) can still reorder today's tasks, as it did before this
+  pass. Splitting is not a setting; not changed here.
+- A focus spot, or a change arriving from a file import or another device, is not
+  covered by the rule: those can still change today.
+- A two-device merge keeps the saved days that reach further, so the other
+  device's version of those days is dropped without a question.
+- A device on the previous version ignores `keptPlan` and can still show a
+  changed day until it is reloaded.
+- A join or combo's kept time estimate is scaled from the chunk's, so it can be
+  a minute off.
+- Master Agenda's "Reschedule all" fit estimate does not count that a piece
+  practiced today starts tomorrow.
+- Overview's separate "past your target date" prompt on Daily Practice can still
+  appear with the behind banner.
+- In a minutes-a-day plan, once a change has written a marker the existing floor
+  stops the plan getting shorter. A Settings save already did this; easing a
+  rating on Daily Practice now does too. A harder rating still lengthens it.
+
 ## Spaced repetition & maintenance
 
 **Status: the stage-math engine, Tier 1/Tier 2 review scheduling,

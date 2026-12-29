@@ -15,7 +15,7 @@ import {
   cleanRepsInARow,
 } from "../../../lib/confidence";
 import { timerAlertMessage } from "../../../lib/ladder";
-import { focusSpotGate, timerAlertMinutes, ladderStatusFor } from "../../../lib/scheduling";
+import { focusSpotGate, timerAlertMinutes, ladderStatusFor, keptEffortFor } from "../../../lib/scheduling";
 import { plannedMinutesFor, plannedAboutText, plannedSpentText, secondsSpentIn } from "../../../lib/plannedMinutes";
 import { paceEstimateFor, paceLineText } from "../../../lib/pace";
 import { PracticeCardsContext } from "../../PracticeCardsContext";
@@ -123,7 +123,11 @@ export function ChecklistItem({
   // null for a task the schedule never priced (a section run-through): no
   // estimate is shown rather than an invented one.
   // Pass 141: a join or combo is priced and timed at its own measures.
-  const formChunk = returnForm && returnForm.form !== "chunk" && returnForm.formChunk ? returnForm.formChunk : chunk;
+  const playedChunk = returnForm && returnForm.form !== "chunk" && returnForm.formChunk ? returnForm.formChunk : chunk;
+  // Pass 151: on a day kept through a settings change the card keeps the price
+  // it had before the change (a join or combo is scaled by the same amount).
+  const keptEffort = keptEffortFor(piece, chunk.id, day);
+  const formChunk = keptEffort != null && chunk.effort ? { ...playedChunk, effort: (playedChunk.effort * keptEffort) / chunk.effort } : playedChunk;
   const plannedMinutes = plannedMinutesFor(formChunk, priceShare);
   const spentTodaySeconds = secondsSpentIn(sessionsToday);
   // Pass 145 — "your pace": an estimate learned from this person's own timed sessions

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NumberInput } from "../../NumberInput";
 import { formatRange } from "../../../lib/utils";
 import { DIFFICULTY_META } from "../../../lib/constants";
+import { PlanChangeNote } from "../../PlanChangeNote";
 
 // `compact` (opt-in, default false — every existing caller is unaffected)
 // drops the wrapping `.panel reassess-panel` card and the collapsed-state
@@ -56,6 +57,7 @@ export function ReassessPanel({ piece, todaysRanges, onReassessRange, compact = 
           </button>
         ))}
       </div>
+      <PlanChangeNote piece={piece} change="difficulty" />
       <div style={{ display: "flex", gap: 10 }}>
         <button
           className="primary-btn"

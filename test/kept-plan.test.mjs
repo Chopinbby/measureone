@@ -1,0 +1,301 @@
+// Pass 151: a settings change keeps today and past days and applies from tomorrow;
+// one banner; the no-practice reminder restarts on a reschedule or a new target date.
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { generateAllChunks, splitPracticeChunk } from "../src/lib/chunking.js";
+import {
+  getEffectiveTimeline,
+  applyPlanChange,
+  withReschedule,
+  computeRescheduleRemainder,
+  classifyDayCompletion,
+  countBehindDays,
+  splitPlan,
+  planChangeNote,
+  movedIdsForDay,
+  computeAbandonedPlanReminder,
+  keptEffortFor,
+} from "../src/lib/scheduling.js";
+import { computeDueReviews } from "../src/lib/maintenance.js";
+import { validateAndMigratePiece } from "../src/lib/storage.js";
+import { planPieceMerge, piecePartFingerprints } from "../src/lib/pieceMerge.js";
+import { todayISODate, addDaysISO } from "../src/lib/utils.js";
+
+const today = todayISODate();
+
+function makePiece({ dayNow = 1, model = null, mode = "days", measures = 60, days = 21, hard = [[33, 36]] } = {}) {
+  const measureDifficulty = Array(measures).fill(2);
+  hard.forEach(([a, b]) => {
+    for (let m = a; m <= b; m++) measureDifficulty[m - 1] = 3;
+  });
+  const startDate = addDaysISO(today, -(dayNow - 1));
+  return validateAndMigratePiece({
+    id: "p", name: "Made-up piece", totalMeasures: measures, measureDifficulty, sections: [], recurringPassages: [],
+    scheduleMode: mode, daysToLearn: days, minutesPerDay: 30, startDate, targetDate: addDaysISO(startDate, days - 1),
+    practiceDaysPerWeek: 7, chunkMode: "auto", customChunkSize: 4, progress: {}, reviewModel: model,
+  });
+}
+
+const timelineOf = (p) => getEffectiveTimeline(p, generateAllChunks(p));
+
+// Logs everything the plan lists on each of the given days, on that day.
+function practice(piece, days) {
+  let p = piece;
+  days.forEach((n) => {
+    const d = timelineOf(p).days[n - 1];
+    const date = addDaysISO(p.startDate, n - 1);
+    const progress = { ...p.progress };
+    [...d.newChunkIds, ...d.specialChunkIds, ...d.reviewChunkIds].forEach((id) => {
+      const e = progress[id] || {};
+      progress[id] = {
+        ...e, stage: "stabilizing", nextDueDate: addDaysISO(date, 3),
+        doneDays: [...(e.doneDays || []), n],
+        sessions: [...(e.sessions || []), { day: n, date, result: "pass", cleanReps: 3 }],
+      };
+    });
+    p = { ...p, progress, lastLoggedAt: date };
+  });
+  return p;
+}
+
+const shown = (p, through) =>
+  timelineOf(p).days.slice(0, through).map((d) => [d.newChunkIds, d.specialChunkIds, d.reviewChunkIds, d.minutes]);
+
+const ease = (p, from, to) => ({ ...p, measureDifficulty: p.measureDifficulty.map((v, i) => (i + 1 >= from && i + 1 <= to ? 2 : v)) });
+const change = (before, after) => applyPlanChange(before, after).piece;
+
+describe("[Pass 151] a settings change applies from tomorrow", () => {
+  for (const model of [null, 2]) {
+    for (const mode of ["days", "minutes"]) {
+      test(`[regression, Pass 151] lowering a rating after day 1 leaves day 1 alone (model ${model}, ${mode})`, () => {
+        const before = practice(makePiece({ model, mode }), [1]);
+        const after = change(before, ease(before, 33, 36));
+        assert.deepEqual(shown(after, 1), shown(before, 1));
+        // and it survives a reload
+        assert.deepEqual(shown(validateAndMigratePiece(JSON.parse(JSON.stringify(after))), 1), shown(before, 1));
+      });
+    }
+  }
+
+  test("past days, their minutes and their done/behind state do not move", () => {
+    for (const model of [null, 2]) {
+      for (const dayNow of [3, 6, 12]) {
+        let before = makePiece({ model, dayNow });
+        before = practice(before, [1, 2].filter((d) => d < dayNow));
+        const edits = [
+          ease(before, 33, 36),
+          { ...before, practiceDaysPerWeek: 5 },
+          { ...before, daysToLearn: 30, targetDate: addDaysISO(before.startDate, 29) },
+        ];
+        edits.forEach((edited) => {
+          const after = change(before, edited);
+          assert.deepEqual(shown(after, dayNow), shown(before, dayNow), `model ${model}, day ${dayNow}`);
+          if (edited.targetDate === before.targetDate && edited.practiceDaysPerWeek === before.practiceDaysPerWeek) {
+            const cls = (p) => timelineOf(p).days.slice(0, dayNow - 1).map((d) => classifyDayCompletion(d, p, dayNow, Object.fromEntries(generateAllChunks(p).all.map((c) => [c.id, c]))));
+            assert.deepEqual(cls(after), cls(before));
+          }
+        });
+      }
+    }
+  });
+
+  test("every chunk not yet practiced is still planned after today", () => {
+    for (const model of [null, 2]) {
+      const before = practice(makePiece({ model, dayNow: 2 }), [1]);
+      const after = change(before, ease(before, 33, 36));
+      const planned = new Set(timelineOf(after).days.flatMap((d) => d.newChunkIds));
+      generateAllChunks(after).practiceChunks.forEach((c) => assert.ok(planned.has(c.id), `${c.id} model ${model}`));
+      const later = timelineOf(after).days.slice(2).flatMap((d) => d.newChunkIds);
+      later.forEach((id) => assert.ok(!(after.progress[id] || {}).sessions?.length, `${id} introduced again`));
+    }
+  });
+
+  const plannedIds = (p) => {
+    const byId = Object.fromEntries(generateAllChunks(p).all.map((c) => [c.id, c]));
+    return new Set(timelineOf(p).days.flatMap((d) => {
+      const moved = movedIdsForDay(d, p, byId);
+      return d.newChunkIds.filter((id) => !moved.has(id));
+    }));
+  };
+
+  test("[regression, Pass 151] a chunk an earlier reschedule moved off a past day is not dropped by a new rating", () => {
+    const missed = practice(makePiece({ dayNow: 10 }), [1]);
+    const cs = generateAllChunks(missed);
+    const rescheduled = withReschedule(missed, computeRescheduleRemainder(missed, cs, getEffectiveTimeline(missed, cs)).marker);
+    const after = change(rescheduled, ease(rescheduled, 33, 36));
+    const planned = plannedIds(after);
+    generateAllChunks(after).practiceChunks.forEach((c) => {
+      if (!after.progress[c.id]?.sessions?.length) assert.ok(planned.has(c.id), c.id);
+    });
+  });
+
+  test("[regression, Pass 151] in a minutes plan a new rating is not a change of pace: missed days stay behind", () => {
+    const before = practice(makePiece({ mode: "minutes", dayNow: 5, days: 40 }), [1]);
+    const byId = Object.fromEntries(generateAllChunks(before).all.map((c) => [c.id, c]));
+    const states = (p) => timelineOf(p).days.slice(0, 4).map((d) => classifyDayCompletion(d, p, 5, byId));
+    // a new rating also changes the derived length of a minutes plan
+    const after = change(before, { ...ease(before, 33, 36), daysToLearn: before.daysToLearn - 1 });
+    assert.ok(states(before).includes("behind"));
+    assert.deepEqual(states(after), states(before));
+  });
+
+  test("[regression, Pass 151] a chunk logged late still leaves its own day behind after a new rating", () => {
+    let before = practice(makePiece({ dayNow: 5 }), [1]);
+    const late = { stage: "stabilizing", doneDays: [4], sessions: [{ day: 4, date: addDaysISO(before.startDate, 3), result: "pass" }] };
+    const ids = timelineOf(before).days[1].newChunkIds;
+    before = { ...before, progress: { ...before.progress, ...Object.fromEntries(ids.map((id) => [id, late])) } };
+    const byId = Object.fromEntries(generateAllChunks(before).all.map((c) => [c.id, c]));
+    const dayTwo = (p) => classifyDayCompletion(timelineOf(p).days[1], p, 5, byId);
+    assert.equal(dayTwo(before), "behind");
+    assert.equal(dayTwo(change(before, ease(before, 33, 36))), "behind");
+  });
+
+  test("[regression, Pass 151] splitting a chunk after a setting change keeps both halves on today and leaves missed days behind", () => {
+    let before = practice(makePiece({ dayNow: 5 }), [1]);
+    before = change(before, ease(before, 33, 36));
+    assert.ok(before.keptPlan && before.rescheduleMarker.keepsPast);
+    const byId = (p) => Object.fromEntries(generateAllChunks(p).all.map((c) => [c.id, c]));
+    const behind = (p) => countBehindDays(p, timelineOf(p), 5, byId(p));
+    const today = timelineOf(before).days[4].newChunkIds;
+    const r = splitPracticeChunk(before, today[0]);
+    const after = {
+      ...before,
+      chunkSplitPoints: r.chunkSplitPoints,
+      progress: r.progress,
+      ...splitPlan(before, generateAllChunks(before), timelineOf(before), r.firstHalfId, r.secondHalfId),
+    };
+    assert.deepEqual(timelineOf(after).days[4].newChunkIds, [r.firstHalfId, r.secondHalfId, ...today.slice(1)]);
+    assert.ok(behind(before) > 0);
+    assert.equal(behind(after), behind(before));
+  });
+
+  test("the note beside a plan setting says when the plan moves", () => {
+    const fresh = makePiece();
+    const practiced = practice(makePiece({ dayNow: 2 }), [1]);
+    assert.match(planChangeNote(practiced, "difficulty"), /from tomorrow/);
+    assert.match(planChangeNote(fresh, "difficulty"), /right away/);
+    assert.match(planChangeNote(practiced, "chunkSize"), /including today and past days/);
+    assert.doesNotMatch(planChangeNote(fresh, "chunkSize"), /past days/);
+    assert.match(planChangeNote(practiced, "measureCount"), /new measure count rebuilds your whole plan/);
+    assert.match(planChangeNote(practiced, "startDate"), /new start date rebuilds your whole plan/);
+    assert.doesNotMatch(planChangeNote(fresh, "startDate"), /past days/);
+    assert.match(planChangeNote(practiced, "split"), /right away/);
+    assert.equal(planChangeNote({ ...practiced, revival: { active: true } }, "difficulty"), null);
+  });
+
+  test("a practiced chunk keeps a later review on the plan", () => {
+    const before = practice(makePiece({ model: null, dayNow: 1 }), [1]);
+    const after = change(before, ease(before, 33, 36));
+    const later = timelineOf(after).days.slice(1).flatMap((d) => d.reviewChunkIds);
+    assert.ok(timelineOf(before).days[0].newChunkIds.some((id) => later.includes(id)));
+  });
+
+  test("a change that moves nothing writes nothing", () => {
+    const before = practice(makePiece({ dayNow: 3 }), [1]);
+    const result = applyPlanChange(before, { ...before, name: "Renamed" });
+    assert.equal(result.kind, "same");
+    assert.ok(!("keptPlan" in result.piece));
+    assert.equal(result.piece.rescheduleMarker, before.rescheduleMarker);
+  });
+
+  test("with nothing logged yet the change applies at once", () => {
+    const before = makePiece();
+    const after = change(before, ease(before, 33, 36));
+    assert.notDeepEqual(shown(after, 1), shown(before, 1));
+    assert.ok(!after.keptPlan);
+  });
+
+  test("new chunking applies at once and drops the kept days", () => {
+    const before = practice(makePiece({ dayNow: 2 }), [1]);
+    const kept = change(before, ease(before, 33, 36));
+    const result = applyPlanChange(kept, { ...kept, chunkMode: "custom", customChunkSize: 8 });
+    assert.equal(result.kind, "now");
+    assert.ok(!result.piece.keptPlan);
+  });
+
+  test("a second change, the same day and a later day, still keeps what was shown", () => {
+    const before = practice(makePiece({ dayNow: 2 }), [1]);
+    const once = change(before, ease(before, 33, 36));
+    const twice = change(once, { ...once, practiceDaysPerWeek: 5 });
+    assert.deepEqual(shown(twice, 2), shown(before, 2));
+    // a day later
+    const older = { ...twice, startDate: addDaysISO(twice.startDate, -1), targetDate: addDaysISO(twice.targetDate, -1) };
+    const thrice = change(older, ease(older, 1, 8));
+    assert.deepEqual(shown(thrice, 3), shown(older, 3));
+  });
+
+  test("a kept task keeps its planned price, on the card and in the due list", () => {
+    const before = practice(makePiece(), [1]);
+    const id = timelineOf(before).days[0].newChunkIds[0];
+    const oldEffort = generateAllChunks(before).all.find((c) => c.id === id).effort;
+    const after = change(before, ease(before, 33, 36));
+    assert.equal(keptEffortFor(after, id, 1), oldEffort);
+    assert.equal(keptEffortFor(after, id, 2), null);
+    const dueToday = { ...after, progress: { ...after.progress, [id]: { ...after.progress[id], nextDueDate: today } } };
+    const dueBefore = { ...before, progress: { ...before.progress, [id]: { ...before.progress[id], nextDueDate: today } } };
+    assert.equal(computeDueReviews(dueToday, generateAllChunks(dueToday), today)[0].minutes, computeDueReviews(dueBefore, generateAllChunks(dueBefore), today)[0].minutes);
+  });
+});
+
+describe("[Pass 151] rescheduling", () => {
+  const reschedule = (p) => {
+    const cs = generateAllChunks(p);
+    return withReschedule(p, computeRescheduleRemainder(p, cs, getEffectiveTimeline(p, cs)).marker);
+  };
+
+  test("after practicing today, the new plan starts tomorrow", () => {
+    const before = practice(makePiece({ dayNow: 5 }), [5]);
+    const after = reschedule(before);
+    assert.deepEqual(shown(after, 5), shown(before, 5));
+    assert.equal(after.rescheduleMarker.asOfDay, 6);
+    assert.equal(after.reminderResetAt, today);
+  });
+
+  test("with nothing practiced today it starts today, and gives up a kept copy of today", () => {
+    const logged = practice(makePiece({ dayNow: 2 }), [1]);
+    const next = { ...logged, startDate: addDaysISO(logged.startDate, -3), targetDate: addDaysISO(logged.targetDate, -3) };
+    const withKept = change(next, ease(next, 33, 36));
+    assert.equal(withKept.keptPlan.throughDay, 5);
+    const after = reschedule(withKept);
+    assert.equal(after.rescheduleMarker.asOfDay, 5);
+    assert.equal(after.keptPlan.throughDay, 4);
+    assert.ok(timelineOf(after).days[4].newChunkIds.length > 0);
+  });
+});
+
+describe("[Pass 151] the no-practice reminder", () => {
+  const quiet = (extra) => {
+    const p = practice(makePiece({ dayNow: 40, days: 60 }), [1]);
+    return { ...p, lastLoggedAt: addDaysISO(today, -35), ...extra };
+  };
+  const reminder = (p) => computeAbandonedPlanReminder(p, generateAllChunks(p), timelineOf(p));
+
+  test("shows after 35 quiet days, not after a reschedule or new target date, and returns after 14 more", () => {
+    assert.equal(reminder(quiet()).daysSinceLogged, 35);
+    assert.equal(reminder(quiet({ reminderResetAt: today })), null);
+    assert.equal(reminder(quiet({ reminderResetAt: addDaysISO(today, -13) })), null);
+    assert.equal(reminder(quiet({ reminderResetAt: addDaysISO(today, -14) })).daysSinceLogged, 35);
+    // an old reset never hides a newer session
+    assert.equal(reminder(quiet({ lastLoggedAt: addDaysISO(today, -2), reminderResetAt: addDaysISO(today, -30) })), null);
+  });
+});
+
+describe("[Pass 151] two devices", () => {
+  test("kept days and the restart date never ask a question", () => {
+    const base = practice(makePiece({ dayNow: 2 }), [1]);
+    const parts = piecePartFingerprints(base);
+    const a = { ...base, keptPlan: { throughDay: 2, days: [], efforts: {} }, reminderResetAt: addDaysISO(today, -3) };
+    const b = { ...base, keptPlan: { throughDay: 3, days: [], efforts: {} }, reminderResetAt: today };
+    for (const [local, remote] of [[a, b], [b, a]]) {
+      const result = planPieceMerge({ local, remote, base: parts });
+      assert.deepEqual(result.conflicts || [], []);
+      assert.equal(result.merged.keptPlan.throughDay, 3);
+      assert.equal(result.merged.reminderResetAt, today);
+    }
+  });
+
+  test("an old piece gains neither field on load", () => {
+    const loaded = validateAndMigratePiece(JSON.parse(JSON.stringify(makePiece())));
+    assert.ok(!("keptPlan" in loaded) && !("reminderResetAt" in loaded));
+  });
+});

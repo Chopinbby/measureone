@@ -8,16 +8,7 @@ import { sumPracticeSeconds, formatHoursMinutes, formatMinutes } from "../../lib
 import { countLearnedSections } from "../../lib/chunking";
 import { computeConfidence, computeProgressTier, PROGRESS_TIER_META } from "../../lib/confidence";
 import { computeRevivalTriggers, isInRevival } from "../../lib/revival";
-import {
-  isPlanActuallyComplete,
-  computeScheduleStatus,
-  classifyDayCompletion,
-  classifyDayEmptyState,
-  movedIdsForDay,
-  isReviewModelV2,
-  countBehindDays,
-  computeAbandonedPlanReminder,
-} from "../../lib/scheduling";
+import { isPlanActuallyComplete, computeScheduleStatus, classifyDayCompletion, classifyDayEmptyState, movedIdsForDay, isReviewModelV2, countBehindDays, computeAbandonedPlanReminder, shouldShowScheduleBanner } from "../../lib/scheduling";
 import { PIECE_STATUS_LABEL } from "../../lib/constants";
 
 // Same grayed-with-a-reason convention as SettingsTab.jsx's Archive button
@@ -57,8 +48,13 @@ export function OverviewTab({
   // below), not revival's.
   const planComplete = chunkSet && timeline ? isPlanActuallyComplete(piece, chunkSet, timeline) : false;
   const revivalTriggers = !revivalActive && chunkSet ? computeRevivalTriggers(piece, chunkSet, planComplete) : { triggered: false, reasons: [] };
+  // Pass 151: only on its own when the piece is not behind; a piece that is
+  // behind gets one banner (ScheduleBanner), which carries the same facts.
+  const behindBannerShows =
+    !!chunkSet && !!timeline &&
+    shouldShowScheduleBanner(piece, chunkSet, timeline, countBehindDays(piece, timeline, realCurrentDay, Object.fromEntries(chunkSet.all.map((c) => [c.id, c]))));
   const abandonedPlanReminder =
-    !revivalActive && chunkSet && timeline ? computeAbandonedPlanReminder(piece, chunkSet, timeline) : null;
+    !revivalActive && !behindBannerShows && chunkSet && timeline ? computeAbandonedPlanReminder(piece, chunkSet, timeline) : null;
   // Built here (not just below, where it was originally introduced) so it
   // can also feed countBehindDays' and classifyDayCompletion's moved-task
   // check just below — lets a connector that rode along into a reschedule
@@ -109,7 +105,7 @@ export function OverviewTab({
           <Plus size={14} /> Add new piece
         </button>
       </div>
-      <ScheduleBanner piece={piece} chunkSet={chunkSet} timeline={timeline} realCurrentDay={realCurrentDay} onReschedule={onReschedule} />
+      <ScheduleBanner piece={piece} chunkSet={chunkSet} timeline={timeline} realCurrentDay={realCurrentDay} onReschedule={onReschedule} onPausePiece={onPausePiece} />
       {abandonedPlanReminder && (
         <div className="schedule-banner">
           <div>

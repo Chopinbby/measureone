@@ -327,8 +327,10 @@ Rescheduling or changing the target date clears the quiet banner until another
 [Algorithms.md](Algorithms.md#the-abandoned-plan-reminder-pass-83).
 
 **A short note says when (Pass 151).** Beside the difficulty grid, the chunk
-size choice, the measure count and the start date in Settings, in the "Reassess difficulty" form and in "Split a
-chunk", one line says when the plan will change. It is not shown during a
+size choice, the measure count and the start date in Settings, one line says
+when the plan will change. In Daily Practice's "Reassess difficulty" form and
+"Split a chunk" panel the same line sits behind a small info icon beside the
+heading (hover, tap or keyboard focus shows it). None of it is shown during a
 revival.
 
 **Changing a setting does not change today (Pass 151).** After practice has been

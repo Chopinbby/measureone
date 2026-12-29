@@ -5381,6 +5381,11 @@ const CSS = `
 
 .panel { background: var(--paper-card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
 .panel h3 { font-size: 15px; margin-bottom: 14px; }
+.info-heading { position: relative; display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
+.info-heading h3 { margin: 0; }
+.info-tip { display: inline-flex; flex-shrink: 0; padding: 4px; margin: -4px; color: var(--ink-soft); cursor: help; border-radius: 50%; }
+.info-bubble { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; width: max-content; max-width: min(320px, 100%); padding: 8px 10px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 13px; line-height: 1.45; }
+.info-tip:hover + .info-bubble, .info-tip:focus + .info-bubble { display: block; }
 .panel.danger-zone { border-color: rgba(181,71,58,0.55); background: rgba(181,71,58,0.04); }
 .panel.danger-zone > h3 { display: flex; align-items: center; gap: 8px; color: var(--brick); margin-bottom: 6px; }
 .danger-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(181,71,58,0.28); }

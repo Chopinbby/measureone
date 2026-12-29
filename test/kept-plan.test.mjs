@@ -172,7 +172,7 @@ describe("[Pass 151] a settings change applies from tomorrow", () => {
   test("the note beside a plan setting says when the plan moves", () => {
     const fresh = makePiece();
     const practiced = practice(makePiece({ dayNow: 2 }), [1]);
-    assert.match(planChangeNote(practiced, "difficulty"), /from tomorrow/);
+    assert.match(planChangeNote(practiced, "difficulty"), /starting tomorrow/);
     assert.match(planChangeNote(fresh, "difficulty"), /right away/);
     assert.match(planChangeNote(practiced, "chunkSize"), /including today and past days/);
     assert.doesNotMatch(planChangeNote(fresh, "chunkSize"), /past days/);

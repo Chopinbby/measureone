@@ -1831,7 +1831,7 @@ export function planChangeNote(piece, change) {
   const practiced = hasLoggedPractice(piece);
   if (change === "difficulty") {
     return practiced
-      ? "A new difficulty changes your plan from tomorrow. Today and past days stay as they are."
+      ? "A new difficulty changes your plan starting tomorrow. Today and past days stay as they are."
       : "A new difficulty changes your plan right away, because nothing is logged yet.";
   }
   const rebuilds = { chunkSize: "chunk size", measureCount: "measure count", startDate: "start date" }[change];

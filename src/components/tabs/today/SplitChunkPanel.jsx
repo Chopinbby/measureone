@@ -1,5 +1,5 @@
 import { formatRange } from "../../../lib/utils";
-import { PlanChangeNote } from "../../PlanChangeNote";
+import { PlanChangeTip } from "../../PlanChangeNote";
 
 // Pass 97 — sits next to ReassessPanel on Daily Practice's regular view.
 // Unlike ReassessPanel, this has no "nothing qualifies" state: it renders
@@ -13,9 +13,10 @@ export function SplitChunkPanel({ piece, chunks, onSplitChunk }) {
 
   return (
     <div className="panel split-chunk-panel">
-      <h3>Split a chunk</h3>
+      <PlanChangeTip piece={piece} change="split">
+        <h3>Split a chunk</h3>
+      </PlanChangeTip>
       <p className="wizard-hint">Found a particularly dense passage? Split a chunk into two independent chunks.</p>
-      <PlanChangeNote piece={piece} change="split" />
       <div className="reassess-quickpicks">
         {chunks.map((c) => (
           <button key={c.id} type="button" className="chip subtle" onClick={() => onSplitChunk(c.id)}>

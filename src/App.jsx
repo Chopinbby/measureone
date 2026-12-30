@@ -67,6 +67,7 @@ import {
   parseBackupPieces,
   findMatchingPiece,
   mergeImportedPiece,
+  withPlanRedrawn,
   diffImportedPiece,
   validateAndMigratePiece,
   loadLastExportedAt,
@@ -2037,10 +2038,7 @@ export default function App() {
         // bpmSteps (an old export, or one that predates it entirely) gets
         // merged with defaults rather than reaching computeLadderAdvance
         // incomplete and throwing on the next logged session. See storage.js.
-        const merged = validateAndMigratePiece(ensureWorkId({
-          ...mergeImportedPiece(match, p, ladderChoice, orderChoice),
-          rescheduleMarker: null,
-        }));
+        const merged = validateAndMigratePiece(ensureWorkId(withPlanRedrawn(mergeImportedPiece(match, p, ladderChoice, orderChoice))));
         next[match.id] = merged;
         writePieceDirect(match.id, merged);
         if (merged.sortOrder !== match.sortOrder) reRanked.push(match.id);
@@ -4223,7 +4221,7 @@ export default function App() {
     // Pass 151: on a day already practiced the new plan starts tomorrow, so what
     // is on today's list stays there and is not counted as moving.
     const placed = marker
-      ? placeRemainder(piece, timeline, marker, { practicedToday: piece.lastLoggedAt === todayISODate(), lastDay: timeline.days.length }).marker
+      ? placeRemainder(piece, timeline, marker, { practicedToday: piece.lastLoggedAt === todayISODate(), lastDay: timeline.days.length })
       : null;
     const remainingChunkIds = placed ? placed.remainingChunkOrder : remainder.remainingChunkIds;
     const remainingConnectorIds = placed ? placed.remainingConnectorIds : remainder.remainingConnectorIds;

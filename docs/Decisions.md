@@ -1741,16 +1741,34 @@ work; a pacing change does, as a Settings save did before.
 chunk size, measure count, start date and Split a chunk, saying when the plan
 will change (`planChangeNote`).
 
+**Fixed after an independent review, before the merge (2026-12-30).** The review
+found three faults in the first build, each now covered by a test that failed
+without the fix.
+1. Measures could drop off the plan after a file import or after two copies were
+   put together, because the kept days outlived the reschedule made beside them.
+   **Her decision:** draw the plan fresh after an import or a combine.
+2. Today and past days could still change: on the last day or past the target
+   date, on a reschedule to a new date, and after a second rating change.
+3. A new rating dropped later reviews of joins and of today's chunks.
+While fixing them, a worse case of the second turned up: easing a Difficult chunk
+left its focus block listed on today, a task that no longer existed, which the
+screen could not draw.
+
 **Left open.**
 - Splitting a chunk goes through `splitPlan`: both halves stay on today and
   missed days stay behind (found in review and fixed). Not tried in the app.
 - Splitting a chunk on a piece that has no saved days (no setting changed
   since practice began) can still reorder today's tasks, as it did before this
   pass. Splitting is not a setting; not changed here.
-- A focus spot, or a change arriving from a file import or another device, is not
-  covered by the rule: those can still change today.
-- A two-device merge keeps the saved days that reach further, so the other
-  device's version of those days is dropped without a question.
+- A focus spot, or a change arriving from another device, is not covered by the
+  rule: those can still change today. A file import or a combine draws the whole
+  plan fresh.
+- A two-device merge keeps one device's saved days (the one that reaches further,
+  or the one beside the reschedule it takes), so the other device's version of
+  those days is dropped without a question.
+- A focus block whose chunk stops being Difficult is removed, from today and past
+  days too. Keeping it visible would mean every screen drawing a task the piece no
+  longer has; not built.
 - A device on the previous version ignores `keptPlan` and can still show a
   changed day until it is reloaded.
 - A join or combo's kept time estimate is scaled from the chunk's, so it can be
@@ -1762,6 +1780,27 @@ will change (`planChangeNote`).
 - In a minutes-a-day plan, once a change has written a marker the existing floor
   stops the plan getting shorter. A Settings save already did this; easing a
   rating on Daily Practice now does too. A harder rating still lengthens it.
+  Measured in review, with every chunk rated Workable: 101 days against 67 (earlier
+  plan) and 183 against 83 (updated plan).
+
+**Smaller points from the review, logged and not fixed (2026-12-30).**
+- On the updated plan, a new rating can change today's review from a combo to the
+  chunk on its own.
+- The "your pace" line on today's card uses the new rating (from reading the code,
+  not seen).
+- The clean-reps target on today's card changes with the rating.
+
+**Older than this pass, seen while checking the fixes, not changed.** Random runs
+showed the first two on the live version too; the third and fourth come from reading
+the code (the fourth was also seen in a browser against a stand-in account service).
+- A second reschedule can turn a past day that read "Tasks rescheduled" back to
+  behind. Likely cause: only the latest reschedule is asked what it moved.
+- Splitting a chunk after a reschedule can, rarely, leave measures on no day
+  (3 of 3,000 random runs).
+- A reschedule, and a change of pace, drop the later reviews of transitions.
+- "Get changes" on a piece changed on both devices takes the newer copy's settings
+  and drops the reschedule, so it can put back an older target date. Review and the
+  automatic update merge by part and keep it.
 
 ## Spaced repetition & maintenance
 

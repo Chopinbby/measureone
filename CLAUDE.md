@@ -488,7 +488,9 @@ chunking, scheduling, and confidence are actually computed, see
   (`tier1DoneAfterSession`); a new session handler must pass it through, as the three in `App.jsx` do.
 - **A change to anything the plan is worked out from goes through `applyPlanChange`, and a reschedule the person asks for through `withReschedule`
   (both `lib/scheduling.js`, Pass 151).** Calling `updatePiece` with a new rating or setting directly rewrites today and past days. A `keepsPast`
-  marker is not a reschedule (`movedIdsForDay` skips it). `keptPlan` and `reminderResetAt` get no default on load. See
+  marker is not a reschedule (`movedIdsForDay` skips it). `keptPlan` and `reminderResetAt` get no default on load. **`keptPlan` travels with the
+  reschedule it was worked out beside** (a file import and a combine drop both, `withPlanRedrawn`; an engine merge takes both from one side), and a kept
+  day never lists a task the piece no longer has (a screen looks every listed id up and would break). See
   [`docs/Algorithms.md`](docs/Algorithms.md#what-stays-put-when-a-setting-changes-pass-151).
 - **The new review plan reaches the ladder only through `computeLadderAdvance`'s fourth argument, and `ladderConfig.overrides` is never
   given a default (Pass 139).** `ladderContextFor` (`lib/scheduling.js`) builds the context (`{ passesNeeded, canPromote, maxCredit, reviewWindow }`, the last added in Pass 140) and

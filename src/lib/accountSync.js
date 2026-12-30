@@ -27,6 +27,7 @@ import {
   validateAndMigratePiece,
   findMatchingPiece,
   mergeImportedPiece,
+  withPlanRedrawn,
   mergeImportedTechnique,
   readBackupTechnique,
 } from "./storage";
@@ -2336,11 +2337,11 @@ export function applyAccountMerge({
     const ladderChoice = ladderChoices[d.id] === "imported" ? "imported" : "existing";
     const order = orderChoice === "follow" ? orderChoiceFor({ existing, imported: d.piece, kind: d.kind, baseParts: prior[d.id] && prior[d.id].parts }) : orderChoice;
     // Same as the import path: re-derive everything a stored piece gets on
-    // load, and let the schedule re-derive itself (rescheduleMarker cleared).
+    // load, and let the schedule re-derive itself (withPlanRedrawn).
     // The reorder note (the most recent reorder wins) is not the import merge's to decide:
     // the later of the two travels, and two copies being combined keep this device's.
     const note = d.kind === "combine" ? laterOrderNote(existing.switcherOrder, undefined) : laterOrderNote(existing.switcherOrder, d.piece.switcherOrder);
-    const merged = { ...mergeImportedPiece(existing, d.piece, ladderChoice, order), rescheduleMarker: null };
+    const merged = withPlanRedrawn(mergeImportedPiece(existing, d.piece, ladderChoice, order));
     if (note === undefined) delete merged.switcherOrder;
     else merged.switcherOrder = note;
     return validateAndMigratePiece(ensureWorkId(merged));

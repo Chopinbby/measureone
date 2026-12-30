@@ -1378,22 +1378,28 @@ function computeEffectiveTimeline(piece, chunkSet, marker, options = {}) {
     ...original.days.slice(0, asOfDay - 1),
     ...sub.days.map((d, i) => ({ ...d, dayNumber: asOfDay + i })),
   ];
-  // Pass 151: the remainder only places what has not been practiced, so the
-  // later reviews of practiced chunks would drop off the plan. A marker written
-  // by a settings change (`keepsPast`) carries them over from the full plan.
+  // Pass 151: the remainder only schedules what it places again, so the later
+  // reviews of everything else (practiced chunks and joins, and whatever stays on
+  // today's or a past day) would drop off the plan. A marker written by a settings
+  // change (`keepsPast`) carries them over from the full plan.
   if (marker.keepsPast) {
     const share = reviewPriceShare(piece);
+    const anyById = Object.fromEntries([...practiceChunks, ...transitions, ...combos].map((c) => [c.id, c]));
+    // The final run-through day lists chunks to play, which is not placing them.
+    const placedAgain = new Set(
+      sub.days.filter((d) => d.type !== "consolidation").flatMap((d) => [...d.newChunkIds, ...d.specialChunkIds, ...d.reviewChunkIds])
+    );
     for (let i = asOfDay - 1; i < mergedDays.length; i++) {
       const extra = original.days[i].reviewChunkIds.filter(
         (id) =>
-          chunkById[id] &&
+          anyById[id] &&
           !remainingIds.has(id) &&
-          ((piece.progress[id] || {}).sessions || []).length > 0 &&
+          !placedAgain.has(id) &&
           !mergedDays[i].reviewChunkIds.includes(id) &&
           mergedDays[i].type === "learning"
       );
       if (!extra.length) continue;
-      const added = extra.reduce((sum, id) => sum + chunkById[id].effort * EFFORT_TO_MIN * share, 0);
+      const added = extra.reduce((sum, id) => sum + anyById[id].effort * EFFORT_TO_MIN * share, 0);
       mergedDays[i] = { ...mergedDays[i], reviewChunkIds: [...mergedDays[i].reviewChunkIds, ...extra], minutes: Math.round(mergedDays[i].minutes + added) };
     }
   }
@@ -1445,10 +1451,11 @@ export function getEffectiveTimeline(piece, chunkSet, options = {}) {
 // No day's task list is stored: the whole plan is worked out from the piece's
 // settings every time. So a difficulty or settings change used to rewrite today
 // (and past days). Just before such a change, `applyPlanChange` saves days 1 to
-// today on the piece as `keptPlan` ({ throughDay, days, efforts }), and the new
+// today on the piece as `keptPlan` ({ throughDay, days, efforts, moved? }), and the new
 // plan starts tomorrow. `keptPlan` is absent until then and never added by a
-// load. `efforts` keeps each kept task's price, so "planned about N min" on a
-// kept card does not move either.
+// load. `efforts[day]` keeps the price of each task as that day showed it, so
+// "planned about N min" on a kept card does not move either. It is kept day by
+// day: one day's figure must never stand in for another's.
 
 // The kept day objects are laid over the computed ones, on copies (callers
 // mutate the lists). `introducedDay` follows the kept days, except for a chunk
@@ -1458,7 +1465,33 @@ function withKeptDays(timeline, piece, chunkSet) {
   if (!kept || !Array.isArray(kept.days)) return timeline;
   const through = Math.min(kept.throughDay, kept.days.length, timeline.days.length);
   if (!(through >= 1)) return timeline;
-  const days = timeline.days.map((d, i) => (i < through ? copyDay(kept.days[i]) : d));
+  // A kept day can name a task the piece no longer has: a focus block goes when its
+  // chunk stops being Difficult. No screen can draw it, so it is left out, with its
+  // minutes. It is left out here and not from keptPlan, so rating it back restores it.
+  const exists = new Set(chunkSet.all.map((c) => c.id));
+  const share = reviewPriceShare(piece);
+  const keptDay = (i) => {
+    const day = copyDay(kept.days[i]);
+    let gone = 0;
+    const still = (list, rate) =>
+      list.filter((id) => {
+        if (exists.has(id)) return true;
+        gone += (keptEffortFor(piece, id, i + 1) || 0) * EFFORT_TO_MIN * rate;
+        return false;
+      });
+    day.newChunkIds = still(day.newChunkIds, 1);
+    day.specialChunkIds = still(day.specialChunkIds, 1);
+    day.reviewChunkIds = still(day.reviewChunkIds, share);
+    if (gone) day.minutes = Math.max(0, Math.round(day.minutes - gone));
+    return day;
+  };
+  const days = timeline.days.map((d, i) => (i < through ? keptDay(i) : d));
+  // Never let the kept days hide work. If a chunk not yet practiced is on the plan
+  // as worked out but nowhere once the kept days are laid over it, the two no longer
+  // belong together (the reschedule made beside them is gone), so show it as worked out.
+  const listed = new Set(days.flatMap((d) => d.newChunkIds));
+  const hidden = (id) => !listed.has(id) && !((piece.progress[id] || {}).doneDays || []).length;
+  if (timeline.days.slice(0, through).some((d) => d.newChunkIds.some(hidden))) return timeline;
   const replaced = new Set(piece.rescheduleMarker ? piece.rescheduleMarker.remainingChunkOrder : []);
   const introducedDay = { ...timeline.introducedDay };
   days.slice(0, through).forEach((d) => {
@@ -1473,12 +1506,41 @@ function copyDay(d) {
   return { ...d, newChunkIds: [...d.newChunkIds], specialChunkIds: [...d.specialChunkIds], reviewChunkIds: [...d.reviewChunkIds] };
 }
 
-// What a task cost on a kept day, or null when `day` is not a kept day.
+// What a task cost on a kept day, or null when nothing was kept for `day`.
 export function keptEffortFor(piece, chunkId, day) {
-  const kept = piece && piece.keptPlan;
-  if (!kept || !kept.efforts || !(day <= kept.throughDay)) return null;
-  const effort = Number(kept.efforts[chunkId]);
+  const prices = piece && piece.keptPlan && piece.keptPlan.efforts && piece.keptPlan.efforts[day];
+  const effort = prices ? Number(prices[chunkId]) : NaN;
   return Number.isFinite(effort) && effort > 0 ? effort : null;
+}
+
+// The prices one day shows: what an earlier change kept for it, else today's
+// price of the listed tasks. `ids` null means every task, which today needs,
+// because the live due list can put any of them on today's screen.
+function pricesFor(piece, chunkSet, day, ids) {
+  const kept = piece.keptPlan && piece.keptPlan.efforts && piece.keptPlan.efforts[day];
+  if (kept) return kept;
+  const effortById = Object.fromEntries(chunkSet.all.map((c) => [c.id, c.effort]));
+  const wanted = ids || Object.keys(effortById);
+  return Object.fromEntries(wanted.filter((id) => effortById[id] != null).map((id) => [id, effortById[id]]));
+}
+
+// Days 1 to `through` of the plan as it is shown now, ready to be kept.
+function keepDays(piece, timeline, chunkSet, through) {
+  const today = elapsedDay(piece);
+  const days = timeline.days.slice(0, through).map(copyDay);
+  const efforts = {};
+  days.forEach((d, i) => {
+    efforts[i + 1] = pricesFor(piece, chunkSet, i + 1, i + 1 === today ? null : idsOn([d]));
+  });
+  // And what already read as moved on each. Later practice must not turn a day that
+  // read "Tasks rescheduled" back into one that reads behind.
+  const byId = Object.fromEntries(chunkSet.all.map((c) => [c.id, c]));
+  const moved = {};
+  days.forEach((d, i) => {
+    const ids = movedIdsForDay(d, piece, byId);
+    if (ids.size) moved[i + 1] = [...ids];
+  });
+  return { throughDay: through, days, efforts, ...(Object.keys(moved).length ? { moved } : {}) };
 }
 
 export function hasLoggedPractice(piece) {
@@ -1521,9 +1583,11 @@ function sameDays(a, aChunks, b, bChunks) {
 // The piece to save when a change to `before` would produce `after`. `after`
 // carries `before`'s marker and keptPlan.
 //   { kind: "same" }     the plan does not move: keep `after` as it is.
-//   { kind: "now" }      nothing to keep (nothing logged, chunks replaced, or no
-//                        later day left): the caller saves as it always did.
+//   { kind: "now" }      nothing to keep (nothing logged, chunks replaced, or the
+//                        new schedule ends before tomorrow): the caller saves as
+//                        it always did.
 //   { kind: "tomorrow" } `piece` keeps days 1 to today and re-plans from the next.
+//                        With no later day in the plan, every day shown stays.
 export function applyPlanChange(before, after) {
   if (REPLACES_PLAN_FIELDS.some((f) => before[f] !== after[f])) {
     const { keptPlan, ...rest } = after;
@@ -1531,7 +1595,7 @@ export function applyPlanChange(before, after) {
   }
   const beforeChunks = generateAllChunks(before);
   const beforeTimeline = getEffectiveTimeline(before, beforeChunks);
-  const afterChunks = generateAllChunks(after);
+  let afterChunks = generateAllChunks(after);
   const afterTimeline = getEffectiveTimeline(after, afterChunks);
   if (sameDays(beforeTimeline, beforeChunks, afterTimeline, afterChunks)) return { kind: "same", piece: after };
   if (!hasLoggedPractice(before)) {
@@ -1541,21 +1605,30 @@ export function applyPlanChange(before, after) {
 
   const today = elapsedDay(before);
   const through = Math.min(today, beforeTimeline.days.length);
-  if (!(through >= 1) || afterTimeline.days.length <= through) return { kind: "now", piece: after };
+  if (!(through >= 1)) return { kind: "now", piece: after };
 
-  const keptDays = beforeTimeline.days.slice(0, through).map(copyDay);
-  const effortById = Object.fromEntries(beforeChunks.all.map((c) => [c.id, c.effort]));
-  const efforts = {};
-  idsOn(keptDays).forEach((id) => {
-    const already = keptEffortFor(before, id, before.keptPlan ? before.keptPlan.throughDay : 0);
-    const effort = already != null ? already : effortById[id];
-    if (effort != null) efforts[id] = effort;
-  });
+  const keptPlan = keepDays(before, beforeTimeline, beforeChunks, through);
+  // Past the plan's end today is not one of its days, but it is still today.
+  if (today > through) keptPlan.efforts[today] = pricesFor(before, beforeChunks, today, null);
+  const keptDays = keptPlan.days;
 
   // The rest of the plan is a reschedule of what has not been practiced, from
   // tomorrow. A plan already past its end has no tomorrow inside it, so the
   // remainder starts today, after the kept days.
   const pacing = pacingFieldsFor(after).some((f) => before[f] !== after[f]);
+  let next = after;
+  if (afterTimeline.days.length <= through) {
+    // No day after today, before or after: every day shown simply stays.
+    if (beforeTimeline.days.length <= through) return { kind: "tomorrow", piece: { ...after, keptPlan } };
+    // A new schedule that ends before tomorrow leaves nothing to keep beside it.
+    if (pacing) {
+      const { keptPlan: _gone, ...rest } = after;
+      return { kind: "now", piece: rest };
+    }
+    // A new rating is no reason for a minutes plan to end before tomorrow.
+    next = { ...after, daysToLearn: before.daysToLearn };
+    afterChunks = generateAllChunks(next);
+  }
   // What a kept day still owes: a task an earlier reschedule moved off that day
   // is not on it any more, and must be placed again like any other.
   const beforeById = Object.fromEntries(beforeChunks.all.map((c) => [c.id, c]));
@@ -1568,57 +1641,58 @@ export function applyPlanChange(before, after) {
   const todays = through === today ? keptDays[through - 1] : null;
   const onToday = new Set(todays ? [...todays.newChunkIds, ...todays.specialChunkIds] : []);
   const stays = pacing ? onToday : listed;
-  const untouched = (id) => ((after.progress[id] || {}).doneDays || []).length === 0;
+  const untouched = (id) => ((next.progress[id] || {}).doneDays || []).length === 0;
+  const chunkIds = afterChunks.practiceChunks.map((c) => c.id).filter(untouched);
+  const connectorIds = computeRemainingConnectorIds(next, afterChunks);
+  const left = pacing ? [...chunkIds, ...connectorIds].filter((id) => onToday.has(id)) : [];
   const marker = {
     asOfDay: today === through ? today + 1 : today,
-    remainingChunkOrder: afterChunks.practiceChunks.map((c) => c.id).filter((id) => untouched(id) && !stays.has(id)),
-    remainingConnectorIds: computeRemainingConnectorIds(after, afterChunks).filter((id) => !stays.has(id)),
+    remainingChunkOrder: chunkIds.filter((id) => !stays.has(id)),
+    remainingConnectorIds: connectorIds.filter((id) => !stays.has(id)),
     previous: before.rescheduleMarker || null,
     ...(pacing ? {} : { keepsPast: true }),
+    ...(left.length ? { leftOnToday: left } : {}),
   };
-  return {
-    kind: "tomorrow",
-    piece: { ...after, rescheduleMarker: marker, keptPlan: { throughDay: through, days: keptDays, efforts } },
-  };
+  return { kind: "tomorrow", piece: { ...next, rescheduleMarker: marker, keptPlan } };
 }
 
 // The piece as a reschedule leaves it. `marker` is the remainder as
 // computeRescheduleRemainder worked it out; `extend` is the longer plan, when
 // the reschedule also extends it. Also restarts the 14-day no-practice reminder.
 export function withReschedule(piece, marker, extend = {}, today = todayISODate()) {
+  // Today's list and the past days are read from the plan as it was, never from the longer one.
+  const chunkSet = generateAllChunks(piece);
+  const timeline = getEffectiveTimeline(piece, chunkSet);
   const longer = { ...piece, ...extend };
-  const chunkSet = generateAllChunks(longer);
-  const timeline = getEffectiveTimeline(longer, chunkSet);
-  const placed = placeRemainder(longer, timeline, marker, {
-    practicedToday: longer.lastLoggedAt === today,
-    lastDay: timeline.days.length,
-  });
-  const next = { ...longer, rescheduleMarker: placed.marker, reminderResetAt: today };
-  if (placed.keptPlan) next.keptPlan = placed.keptPlan;
+  const lengthens = Object.keys(extend).length > 0;
+  const lastDay = lengthens ? getEffectiveTimeline(longer, generateAllChunks(longer)).days.length : timeline.days.length;
+  const placed = placeRemainder(piece, timeline, marker, { practicedToday: piece.lastLoggedAt === today, lastDay });
+  const next = { ...longer, rescheduleMarker: placed, reminderResetAt: today };
+  // Keep the days before the new plan starts, wherever it would otherwise redraw them.
+  const through = Math.min(placed.asOfDay - 1, timeline.days.length);
+  const redraws = lengthens || piece.keptPlan || placed.asOfDay > elapsedDay(piece);
+  if (redraws && hasLoggedPractice(piece) && through >= 1) next.keptPlan = keepDays(piece, timeline, chunkSet, through);
   else if ("keptPlan" in piece) next.keptPlan = null;
   return next;
 }
 
-// A reschedule made on a day already practiced starts tomorrow, leaving today's
-// list alone. Otherwise it starts today, and any kept copy of today gives way.
-// `practicedToday` is passed in so this never reads the clock for it.
+// A reschedule made on a day already practiced starts tomorrow, and what is on
+// today's list is not moved. Otherwise it starts today. `practicedToday` is
+// passed in so this never reads the clock for it.
 export function placeRemainder(piece, timeline, marker, { practicedToday, lastDay }) {
   const today = elapsedDay(piece);
-  if (practicedToday && today < lastDay && today <= timeline.days.length) {
-    const day = timeline.days[today - 1];
-    const onToday = new Set([...day.newChunkIds, ...day.specialChunkIds]);
-    const next = {
-      ...marker,
-      asOfDay: today + 1,
-      remainingChunkOrder: marker.remainingChunkOrder.filter((id) => !onToday.has(id)),
-      remainingConnectorIds: (marker.remainingConnectorIds || []).filter((id) => !onToday.has(id)),
-    };
-    return { marker: next, keptPlan: { throughDay: today, days: timeline.days.slice(0, today).map(copyDay), efforts: (piece.keptPlan && piece.keptPlan.efforts) || {} } };
-  }
-  const kept = piece.keptPlan;
-  if (!kept || kept.throughDay < marker.asOfDay) return { marker, keptPlan: kept };
-  const through = marker.asOfDay - 1;
-  return { marker, keptPlan: through >= 1 ? { ...kept, throughDay: through, days: kept.days.slice(0, through) } : null };
+  if (!practicedToday || today >= lastDay) return marker;
+  const day = timeline.days[today - 1];
+  const onToday = new Set(day ? [...day.newChunkIds, ...day.specialChunkIds] : []);
+  const connectorIds = marker.remainingConnectorIds || [];
+  const left = [...marker.remainingChunkOrder, ...connectorIds].filter((id) => onToday.has(id));
+  return {
+    ...marker,
+    asOfDay: today + 1,
+    remainingChunkOrder: marker.remainingChunkOrder.filter((id) => !onToday.has(id)),
+    remainingConnectorIds: connectorIds.filter((id) => !onToday.has(id)),
+    ...(left.length ? { leftOnToday: left } : {}),
+  };
 }
 
 // A review whose due date has passed sits on its original bounded-timeline
@@ -1818,6 +1892,7 @@ export function insertSplitHalfIntoMarkerChain(marker, firstHalfId, secondHalfId
   return {
     ...marker,
     remainingChunkOrder: insertAfter(marker.remainingChunkOrder),
+    ...(marker.leftOnToday ? { leftOnToday: insertAfter(marker.leftOnToday) } : {}),
     previous: insertSplitHalfIntoMarkerChain(marker.previous, firstHalfId, secondHalfId),
   };
 }
@@ -1830,9 +1905,17 @@ export function planChangeNote(piece, change) {
   if (isInRevival(piece)) return null;
   const practiced = hasLoggedPractice(piece);
   if (change === "difficulty") {
-    return practiced
-      ? "A new difficulty changes your plan starting tomorrow. Today and past days stay as they are."
-      : "A new difficulty changes your plan right away, because nothing is logged yet.";
+    if (!practiced) return "A new difficulty changes your plan right away, because nothing is logged yet.";
+    // A focus block belongs to a Difficult chunk, so it cannot be kept once the chunk is not one.
+    const focus =
+      !isReviewModelV2(piece) && generateAllChunks(piece).combos.length
+        ? " One exception: a chunk that stops being Difficult loses its focus block."
+        : "";
+    // A plan set by date has nothing after its last day for a new rating to change.
+    if (piece.scheduleMode !== "minutes" && elapsedDay(piece) >= piece.daysToLearn) {
+      return `Your plan has no days after today, so a new difficulty leaves your days as they are.${focus}`;
+    }
+    return `A new difficulty changes your plan starting tomorrow. Today and past days stay as they are.${focus}`;
   }
   const rebuilds = { chunkSize: "chunk size", measureCount: "measure count", startDate: "start date" }[change];
   if (rebuilds) {
@@ -1854,15 +1937,23 @@ export function splitPlan(piece, chunkSet, timeline, firstHalfId, secondHalfId) 
   const base = retake ? computeRescheduleRemainder(piece, chunkSet, timeline).marker || marker : marker;
   const patch = { rescheduleMarker: base ? insertSplitHalfIntoMarkerChain(base, firstHalfId, secondHalfId) : marker };
   if (!kept) return patch;
-  const withHalf = (ids) => ids.flatMap((id) => (id === firstHalfId ? [id, secondHalfId] : [id]));
-  const efforts = { ...kept.efforts };
-  if (efforts[firstHalfId] != null) {
-    efforts[firstHalfId] /= 2;
-    efforts[secondHalfId] = efforts[firstHalfId];
-  }
+  // The join to the next chunk now starts at the second half, under a new id.
+  const rightJoin = `t_${firstHalfId}_`;
+  const renamed = (id) => (id.startsWith(rightJoin) ? `t_${secondHalfId}_${id.slice(rightJoin.length)}` : id);
+  const withHalf = (ids) => ids.flatMap((id) => (id === firstHalfId ? [id, secondHalfId] : [renamed(id)]));
+  const efforts = {};
+  Object.entries(kept.efforts || {}).forEach(([day, prices]) => {
+    const next = Object.fromEntries(Object.entries(prices).map(([id, effort]) => [renamed(id), effort]));
+    if (next[firstHalfId] != null) {
+      next[firstHalfId] /= 2;
+      next[secondHalfId] = next[firstHalfId];
+    }
+    efforts[day] = next;
+  });
   patch.keptPlan = {
     ...kept,
     efforts,
+    ...(kept.moved ? { moved: Object.fromEntries(Object.entries(kept.moved).map(([day, ids]) => [day, withHalf(ids)])) } : {}),
     days: kept.days.map((d) => ({
       ...d,
       newChunkIds: withHalf(d.newChunkIds),
@@ -2038,8 +2129,18 @@ export function movedIdsForDay(day, piece, chunkById = {}) {
   let marker = piece.rescheduleMarker;
   while (marker && marker.keepsPast) marker = marker.previous;
   const ids = [...day.newChunkIds, ...day.specialChunkIds, ...day.reviewChunkIds];
-  if (marker == null || day.dayNumber >= marker.asOfDay || !ids.length) return new Set();
+  // Pass 151: what read as moved when this day was kept still does, unless the
+  // task has since been logged on this very day.
+  const before = (piece.keptPlan && piece.keptPlan.moved && piece.keptPlan.moved[day.dayNumber]) || [];
+  const keptMoved = ids.filter(
+    (id) => before.includes(id) && !([...day.newChunkIds, ...day.specialChunkIds].includes(id) && ((piece.progress[id] || {}).doneDays || []).includes(day.dayNumber))
+  );
+  if (marker == null || day.dayNumber >= marker.asOfDay || !ids.length) return new Set(keptMoved);
   const introOrConnectorIds = new Set([...day.newChunkIds, ...day.specialChunkIds]);
+  // Pass 151: `leftOnToday` is what a new schedule would have placed again but left
+  // on today's list. To a day before today it was moved all the same.
+  const left = day.dayNumber < marker.asOfDay - 1 ? marker.leftOnToday || [] : [];
+  const placed = (id) => marker.remainingChunkOrder.includes(id) || left.includes(id);
   const isMovedId = (id) => {
     if (introOrConnectorIds.has(id)) {
       const doneDays = (piece.progress[id] || {}).doneDays || [];
@@ -2058,15 +2159,13 @@ export function movedIdsForDay(day, piece, chunkById = {}) {
       if (doneDays.includes(day.dayNumber)) return false;
       if (doneDays.length > 0) return true;
     }
-    if (marker.remainingChunkOrder.includes(id)) return true;
+    if (placed(id)) return true;
     if (marker.remainingConnectorIds && marker.remainingConnectorIds.includes(id)) return true;
     const c = chunkById[id];
     if (!c || !c.linkedIds) return false;
-    return c.kind === "combo"
-      ? marker.remainingChunkOrder.includes(c.linkedIds[0])
-      : c.linkedIds.some((lid) => marker.remainingChunkOrder.includes(lid));
+    return c.kind === "combo" ? placed(c.linkedIds[0]) : c.linkedIds.some(placed);
   };
-  return new Set(ids.filter(isMovedId));
+  return new Set([...keptMoved, ...ids.filter(isMovedId)]);
 }
 
 export function isDayFullySwept(day, piece, chunkById = {}) {

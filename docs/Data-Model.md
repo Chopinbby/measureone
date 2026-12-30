@@ -296,17 +296,21 @@ piece = {
                          // was a bug (see the `lastLoggedAt` field below). A synthetic entry
                          // in the same map, not a documented exception until now.
   keptPlan,              // ABSENT until a setting changes on a practiced piece (Pass 151); then
-                         // { throughDay, days, efforts } or null. The days up to throughDay as
-                         // they were shown, and the chunk efforts behind their time estimates.
-                         // No default on load; not in EDIT_FORM_FIELDS. A two-device merge keeps
-                         // the one that reaches further, without asking. See
+                         // { throughDay, days, efforts, moved? } or null. The days up to throughDay
+                         // as they were shown, efforts[day][chunkId], the price each of those
+                         // days showed, and moved[day], the ids that already read as rescheduled. No default on load; not in EDIT_FORM_FIELDS. A file import
+                         // or combining two copies drops it with the reschedule marker. A two-device
+                         // merge keeps the one that reaches further, without asking, or, where the
+                         // two hold different reschedules, the one beside the reschedule taken. See
                          // Algorithms.md#what-stays-put-when-a-setting-changes-pass-151
   reminderResetAt,       // ABSENT until the first reschedule or target-date change (Pass 151);
                          // "YYYY-MM-DD". The no-practice reminder counts its 14 days from the
                          // later of this and lastLoggedAt. Same merge rule: the later date wins.
   rescheduleMarker,      // null | { asOfDay, remainingChunkOrder, remainingConnectorIds,
-                         // previous, keepsPast? } — keepsPast (Pass 151) marks one written by a
-                         // setting change, not a reschedule: earlier days' work is not moved.
+                         // previous, keepsPast?, leftOnToday? } — keepsPast (Pass 151) marks one
+                         // written by a setting change, not a reschedule: earlier days' work is not
+                         // moved. leftOnToday (Pass 151) names what was left on today's list instead
+                         // of being placed again; earlier days read it as moved.
                          // `remainingChunkOrder` is untouched practice-chunk ids,
                          // `remainingConnectorIds` untouched transition/combo ids (Pass 73);
                          // `previous` is the marker in effect right before this one (or null),

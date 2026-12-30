@@ -1754,7 +1754,34 @@ While fixing them, a worse case of the second turned up: easing a Difficult chun
 left its focus block listed on today, a task that no longer existed, which the
 screen could not draw.
 
+**A second independent review, and its fixes (2026-12-30).** It found two of the
+three fixes incomplete. Both are fixed, each with a test that failed first.
+1. Today could still lose tasks after Reschedule, a new target date or a new
+   number of practice days: a skipped chunk's review and the joins beside it, and
+   even a join already finished that day. Now nothing is taken off today's saved
+   list, and work logged on a day is never read as moved off it.
+2. With fewer than 7 practice days a week, a new rating still dropped later
+   reviews, and moved rest days. The remainder now keeps the week's rest days.
+   **Taken on the review's recommendation, not asked:** rest days stay where they
+   are after a rating change.
+
+Found while checking those, and fixed: a new rating with fewer than five practice
+days left removed the final run-through day.
+
+**Logged and not fixed from the second review.**
+- Switching a piece's review plan on a practiced day can change today's due list.
+- Older, also on the live version: a date plan past its date with only a little
+  left, after a plain Reschedule, can show the leftover measures on no screen. The
+  reviewer proposed it as its own task.
+- Older, also on the live version: splitting a chunk after a reschedule can turn
+  an empty past day into one that reads behind.
+
 **Left open.**
+- A new rating can still take a later review off the plan for a chunk skipped
+  before today, when the new rating puts all its reviews on days already gone.
+  Working the plan out afresh does the same.
+- A reschedule on the last day of a plan puts what is left onto today: there is no
+  later day in the plan.
 - Splitting a chunk goes through `splitPlan`: both halves stay on today and
   missed days stay behind (found in review and fixed). Not tried in the app.
 - Splitting a chunk on a piece that has no saved days (no setting changed

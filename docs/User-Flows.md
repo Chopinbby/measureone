@@ -336,12 +336,14 @@ revival.
 **Changing a setting does not change today (Pass 151).** After practice has been
 logged, a new difficulty rating, a new date or another plan setting leaves
 today's tasks and time estimate, and every earlier day, as they were, and takes
-effect from tomorrow. One exception: a chunk that stops being Difficult loses its
+effect from tomorrow. Rest days and the final run-through day stay where they
+were after a new rating. One exception: a chunk that stops being Difficult loses its
 focus block, from today and earlier days too. On the last day of a plan set by a
 date, or past that date, a new rating leaves the days as they are. With nothing
 logged yet, or after a change of measure count, chunk size or start date, it
 applies at once. A reschedule asked for on a day with practice already logged
-starts tomorrow. A backup file imported into a piece, or two copies of a piece
+starts tomorrow and leaves every task on today's list, except on the last day of
+a plan, where there is no tomorrow and what is left goes onto today. A backup file imported into a piece, or two copies of a piece
 combined, draws the plan fresh: an earlier reschedule is not carried over, so days
 practiced out of step with the fresh plan can read as behind until a reschedule.
 See

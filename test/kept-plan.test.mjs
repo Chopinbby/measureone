@@ -529,3 +529,129 @@ describe("[Pass 151] across many pieces", () => {
     }
   });
 });
+
+// What today's screen lists: the day's tasks, less what a reschedule has moved off it.
+function visible(p, n) {
+  const byId = Object.fromEntries(generateAllChunks(p).all.map((c) => [c.id, c]));
+  const d = timelineOf(p).days[n - 1];
+  const moved = movedIdsForDay(d, p, byId);
+  return [d.newChunkIds, d.specialChunkIds, d.reviewChunkIds].map((list) => list.filter((id) => !moved.has(id)));
+}
+
+// Logs one task on day `n`.
+function logOne(p, n, id) {
+  const e = p.progress[id] || {};
+  const date = addDaysISO(p.startDate, n - 1);
+  return {
+    ...p,
+    lastLoggedAt: date,
+    progress: {
+      ...p.progress,
+      [id]: { ...e, stage: "stabilizing", nextDueDate: addDaysISO(date, 3), doneDays: [...(e.doneDays || []), n], sessions: [...(e.sessions || []), { day: n, date, result: "pass", cleanReps: 3 }] },
+    },
+  };
+}
+
+describe("[Pass 151] a reschedule never takes anything off today's list", () => {
+  for (const model of [null, 2]) {
+    test(`[regression, Pass 151] with a missed day behind it, on a practiced day (model ${model})`, () => {
+      // day 2 was skipped; one task is logged today (day 3)
+      let before = practice(makePiece({ model, dayNow: 3 }), [1]);
+      before = logOne(before, 3, visible(before, 3).flat()[0]);
+      const listed = visible(before, 3);
+      for (const [label, after] of [
+        ["reschedule", reschedule(before)],
+        ["new date", change(before, { ...before, daysToLearn: 35, targetDate: addDaysISO(before.startDate, 34) })],
+        ["new practice days", change(before, { ...before, practiceDaysPerWeek: 5 })],
+      ]) {
+        assert.deepEqual(visible(after, 3), listed, label);
+        assert.deepEqual(missing(after), [], label);
+      }
+    });
+
+    test(`[regression, Pass 151] a task finished today stays, after a new rating and then a reschedule (model ${model})`, () => {
+      for (const dayNow of [3, 6, 9]) {
+        let before = practice(makePiece({ model, dayNow }), [1]);
+        before = logOne(before, dayNow, visible(before, dayNow).flat()[0]);
+        let rated = change(before, ease(before, 33, 36));
+        visible(rated, dayNow).flat().forEach((id) => {
+          if (!(rated.progress[id]?.doneDays || []).includes(dayNow)) rated = logOne(rated, dayNow, id);
+        });
+        const listed = visible(rated, dayNow);
+        assert.deepEqual(visible(reschedule(rated), dayNow), listed, `day ${dayNow}`);
+        // and the next morning that day reads done, not behind
+        const next = aged(reschedule(rated), 1);
+        const byId = Object.fromEntries(generateAllChunks(next).all.map((c) => [c.id, c]));
+        assert.equal(classifyDayCompletion(timelineOf(next).days[dayNow - 1], next, dayNow + 1, byId), "done", `day ${dayNow}`);
+      }
+    });
+  }
+});
+
+describe("[Pass 151] a reschedule made after the plan has ended", () => {
+  // Today was not one of the old plan's days, so there is no list of its own to keep:
+  // what the new schedule places later must not also show on today.
+  test("[regression, Pass 151] no chunk is listed twice", () => {
+    const before = { ...practice(makePiece({ measures: 96, days: 10, dayNow: 16 }), [1]), lastLoggedAt: today };
+    const after = reschedule(before, { daysToLearn: 38, targetDate: addDaysISO(before.startDate, 37) });
+    const byId = Object.fromEntries(generateAllChunks(after).all.map((c) => [c.id, c]));
+    const listed = timelineOf(after).days.flatMap((d) => {
+      const moved = movedIdsForDay(d, after, byId);
+      return d.newChunkIds.filter((id) => !moved.has(id) && !after.progress[id]?.sessions?.length);
+    });
+    assert.deepEqual(listed.filter((id, i) => listed.indexOf(id) !== i), []);
+    assert.deepEqual(missing(after), []);
+  });
+});
+
+describe("[Pass 151] a new rating with rest days in the week", () => {
+  const laterReviews = (p, from) => new Set(timelineOf(p).days.slice(from).filter((d) => d.type === "learning").flatMap((d) => d.reviewChunkIds));
+  const restDays = (p) => timelineOf(p).days.filter((d) => d.type === "rest").map((d) => d.dayNumber);
+  for (const model of [null, 2]) {
+    test(`[regression, Pass 151] later reviews are kept and rest days do not move (model ${model})`, () => {
+      let checked = 0;
+      for (const perWeek of [3, 4, 5, 6]) {
+        for (const dayNow of [4, 9, 17]) {
+          let before = validateAndMigratePiece({ ...makePiece({ model, dayNow, measures: 64, days: 30 }), practiceDaysPerWeek: perWeek });
+          before = practice(before, [1, 2, 3]);
+          for (const [label, edited] of [["easier", ease(before, 33, 36)], ["harder", { ...before, measureDifficulty: before.measureDifficulty.map((v, i) => (i >= 60 ? 3 : v)) }]]) {
+            const after = change(before, edited);
+            const note = `${perWeek} days a week, day ${dayNow}, ${label}`;
+            assert.deepEqual(restDays(after), restDays(before), note);
+            const exists = new Set(generateAllChunks(after).all.map((c) => c.id));
+            // What the plan worked out afresh from the new rating (as the earlier
+            // version did it) still reviews later. A chunk skipped before today can
+            // have had all its reviews moved earlier by the new rating itself.
+            const fresh = laterReviews(edited, dayNow);
+            const had = [...laterReviews(before, dayNow)].filter((id) => exists.has(id) && fresh.has(id));
+            const still = laterReviews(after, dayNow);
+            checked += had.length;
+            assert.deepEqual(had.filter((id) => !still.has(id)), [], note);
+          }
+        }
+      }
+      assert.ok(checked > 20, `checked only ${checked} later reviews`);
+    });
+  }
+});
+
+describe("[Pass 151] a new rating near the end of a plan", () => {
+  for (const model of [null, 2]) {
+    test(`[regression, Pass 151] the final run-through day stays (model ${model})`, () => {
+      for (const perWeek of [3, 5, 7]) {
+        for (const left of [2, 4, 7, 11]) {
+          const days = 30;
+          let before = validateAndMigratePiece({ ...makePiece({ model, dayNow: days - left, measures: 64, days }), practiceDaysPerWeek: perWeek });
+          before = practice(before, [1, 2, 3]);
+          const after = change(before, ease(before, 33, 36));
+          const last = (p) => timelineOf(p).days[days - 1];
+          const note = `${perWeek} days a week, ${left} days left`;
+          assert.equal(last(before).type, "consolidation", note);
+          assert.equal(last(after).type, "consolidation", note);
+          assert.equal(last(after).minutes, last(before).minutes, note);
+          assert.deepEqual(missing(after), [], note);
+        }
+      }
+    });
+  }
+});

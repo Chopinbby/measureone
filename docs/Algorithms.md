@@ -3747,6 +3747,16 @@ For `tomorrow`:
   behind, and later reviews are carried over from the full plan for everything
   that is not placed again (practiced chunks, joins, and whatever stays on today
   or a past day).
+- **A settings change keeps the plan's shape.** For a `keepsPast` marker the
+  remainder is laid on the week's rest days as the plan already had them
+  (`restFlags`), not on a week restarted at tomorrow, and keeps the final
+  run-through day however few practice days are left (`keepFinalDay`, as long as
+  one learning day comes before it). Restarting the week moved rest days, dropped
+  the carried-over reviews that landed on them, and with fewer than five practice
+  days left removed the run-through. What can still leave the plan is a review of a
+  chunk skipped before today, when the new rating moves all its reviews to days
+  already gone; working the plan out afresh does the same. A change of pace and a
+  reschedule lay the week out from their own first day, as they did before.
 - `leftOnToday` on a marker names what the new schedule would have placed again
   but left on today's list. A day before today reads it as moved, the same as
   anything in the remainder.
@@ -3756,10 +3766,18 @@ For `tomorrow`:
   change of pace the same day did exactly that.
 - A marker with `keepsPast` is not a reschedule: nothing reads "Tasks
   rescheduled" because of it.
+- **Nothing is taken off today's saved list** (`movedIdsForDay`). A reschedule made
+  on a practiced day saves today in `keptPlan` and starts tomorrow, so today shows
+  every task it showed, including a review or a join the new schedule also places
+  later. A day is today's saved list only when `keptPlan` reaches it: a reschedule
+  made after the plan had ended saves no list for today, and what it places later
+  is not also shown there. Once the day is past, the ordinary rules judge it. Work
+  logged on a day is never read as moved off that day, a review included.
 
 **A reschedule the person asks for** goes through `withReschedule`. If something
 was logged today, today's list stays as it is and the new plan starts tomorrow;
-otherwise it starts today, as before. Past days (and a practiced today) are kept
+otherwise it starts today, as before. On the last day of a plan there is no
+tomorrow, so what is left goes onto today, as it did before this pass. Past days (and a practiced today) are kept
 when the new plan would otherwise redraw them: when it extends the plan, when days
 were already kept, or when it starts tomorrow. It also sets `reminderResetAt`.
 

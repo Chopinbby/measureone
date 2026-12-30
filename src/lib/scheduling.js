@@ -731,7 +731,8 @@ export function computeTimeline(piece, chunkSet, options = {}) {
   const introducibleChunks = practiceChunks.filter((c) => !troubleSpotGatedIds.has(c.id));
 
   const totalDays = Math.max(1, Number(piece.daysToLearn) || 1);
-  const restFlags = computeRestDayFlags(totalDays, piece.practiceDaysPerWeek);
+  const restFlags =
+    options.restFlags && options.restFlags.length === totalDays ? options.restFlags : computeRestDayFlags(totalDays, piece.practiceDaysPerWeek);
 
   // Calendar day numbers (1-based) that are actually available for
   // practice — everything else in this function walks *this* list instead
@@ -742,7 +743,9 @@ export function computeTimeline(piece, chunkSet, options = {}) {
   for (let i = 0; i < totalDays; i++) if (!restFlags[i]) activeDays.push(i + 1);
   if (!activeDays.length) activeDays.push(totalDays);
 
-  const consolidationDays = activeDays.length >= 5 ? 1 : 0;
+  // Pass 151: `keepFinalDay` asks for the run-through day with any number of days
+  // left, as long as a learning day comes before it for what still has to be placed.
+  const consolidationDays = activeDays.length >= (options.keepFinalDay ? 2 : 5) ? 1 : 0;
   const consolidationDay = consolidationDays ? activeDays[activeDays.length - 1] : null;
   const learningDaysCalendar = consolidationDays ? activeDays.slice(0, -1) : activeDays;
   const learningDays = learningDaysCalendar[learningDaysCalendar.length - 1];
@@ -1372,6 +1375,14 @@ function computeEffectiveTimeline(piece, chunkSet, marker, options = {}) {
   };
   // Today's plan day in the remainder's own numbering (its day 1 is asOfDay).
   const subOptions = options.asOfDay != null ? { asOfDay: options.asOfDay - asOfDay + 1 } : {};
+  // Pass 151: a settings change does not move rest days. The remainder sits on the
+  // same week pattern as the plan it replaces, not one restarted at its own day 1
+  // (which also left the carried-over reviews below landing on rest days).
+  if (marker.keepsPast) {
+    subOptions.restFlags = original.days.slice(asOfDay - 1).map((d) => d.type === "rest");
+    // Nor does it remove the final run-through day, however few days are left.
+    subOptions.keepFinalDay = original.days[original.days.length - 1].type === "consolidation";
+  }
   const sub = computeTimeline(subPiece, subChunkSet, subOptions);
 
   const mergedDays = [
@@ -2137,32 +2148,39 @@ export function movedIdsForDay(day, piece, chunkById = {}) {
   const ids = [...day.newChunkIds, ...day.specialChunkIds, ...day.reviewChunkIds];
   // Pass 151: what read as moved when this day was kept still does, unless the
   // task has since been logged on this very day.
+  const doneHere = (id) => ((piece.progress[id] || {}).doneDays || []).includes(day.dayNumber);
   const before = (piece.keptPlan && piece.keptPlan.moved && piece.keptPlan.moved[day.dayNumber]) || [];
-  const keptMoved = ids.filter(
-    (id) => before.includes(id) && !([...day.newChunkIds, ...day.specialChunkIds].includes(id) && ((piece.progress[id] || {}).doneDays || []).includes(day.dayNumber))
-  );
-  if (marker == null || day.dayNumber >= marker.asOfDay || !ids.length) return new Set(keptMoved);
+  const keptMoved = ids.filter((id) => before.includes(id) && !doneHere(id));
+  // Pass 151: a reschedule never takes anything off today's own list. Made on a day
+  // already practiced it starts tomorrow, and today's list is saved as it was shown
+  // (`keptPlan`). A reschedule made after the plan had ended saves no list for today.
+  const keptThrough = (piece.keptPlan && piece.keptPlan.throughDay) || 0;
+  const todaysKeptList = day.dayNumber === elapsedDay(piece) && day.dayNumber <= keptThrough;
+  if (marker == null || day.dayNumber >= marker.asOfDay || todaysKeptList || !ids.length) {
+    return new Set(keptMoved);
+  }
   const introOrConnectorIds = new Set([...day.newChunkIds, ...day.specialChunkIds]);
   // Pass 151: `leftOnToday` is what a new schedule would have placed again but left
   // on today's list. To a day before today it was moved all the same.
   const left = day.dayNumber < marker.asOfDay - 1 ? marker.leftOnToday || [] : [];
   const placed = (id) => marker.remainingChunkOrder.includes(id) || left.includes(id);
   const isMovedId = (id) => {
+    // Genuinely completed on this exact day — never "moved," full stop,
+    // regardless of what the neighbor-inference fallback below would
+    // otherwise say. Found live while verifying the filtering fix this
+    // function exists for: a transition logged exactly on its own day
+    // was still being flagged as moved purely because ITS NEIGHBOR chunk
+    // happened to be untouched — the fallback exists to decide whether a
+    // connector should ride along into a reschedule's remainder (a
+    // forward-looking "does this need fresh placement" question), never
+    // to override the backward-looking "was today's own task already
+    // satisfied" one. Without this, a day with real, on-time completed
+    // work could still collapse to "Tasks rescheduled" solely because a
+    // linked chunk elsewhere hadn't been touched yet.
+    // Since Pass 151 this holds for a review too.
+    if (doneHere(id)) return false;
     if (introOrConnectorIds.has(id)) {
       const doneDays = (piece.progress[id] || {}).doneDays || [];
-      // Genuinely completed on this exact day — never "moved," full stop,
-      // regardless of what the neighbor-inference fallback below would
-      // otherwise say. Found live while verifying the filtering fix this
-      // function exists for: a transition logged exactly on its own day
-      // was still being flagged as moved purely because ITS NEIGHBOR chunk
-      // happened to be untouched — the fallback exists to decide whether a
-      // connector should ride along into a reschedule's remainder (a
-      // forward-looking "does this need fresh placement" question), never
-      // to override the backward-looking "was today's own task already
-      // satisfied" one. Without this, a day with real, on-time completed
-      // work could still collapse to "Tasks rescheduled" solely because a
-      // linked chunk elsewhere hadn't been touched yet.
-      if (doneDays.includes(day.dayNumber)) return false;
       if (doneDays.length > 0) return true;
     }
     if (placed(id)) return true;

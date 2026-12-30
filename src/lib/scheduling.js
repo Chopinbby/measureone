@@ -1639,7 +1639,9 @@ export function applyPlanChange(before, after) {
     })
   );
   const todays = through === today ? keptDays[through - 1] : null;
-  const onToday = new Set(todays ? [...todays.newChunkIds, ...todays.specialChunkIds] : []);
+  // Today's list as shown: what an earlier reschedule moved off it is not on it.
+  const movedToday = todays ? movedIdsForDay(todays, before, beforeById) : new Set();
+  const onToday = new Set(todays ? [...todays.newChunkIds, ...todays.specialChunkIds].filter((id) => !movedToday.has(id)) : []);
   const stays = pacing ? onToday : listed;
   const untouched = (id) => ((next.progress[id] || {}).doneDays || []).length === 0;
   const chunkIds = afterChunks.practiceChunks.map((c) => c.id).filter(untouched);
@@ -1683,7 +1685,11 @@ export function placeRemainder(piece, timeline, marker, { practicedToday, lastDa
   const today = elapsedDay(piece);
   if (!practicedToday || today >= lastDay) return marker;
   const day = timeline.days[today - 1];
-  const onToday = new Set(day ? [...day.newChunkIds, ...day.specialChunkIds] : []);
+  // Only what today's list actually shows. A task already moved to a later day is
+  // not on it, and counting it as "on today" would take it off the plan altogether.
+  const byId = Object.fromEntries(generateAllChunks(piece).all.map((c) => [c.id, c]));
+  const moved = day ? movedIdsForDay(day, piece, byId) : new Set();
+  const onToday = new Set(day ? [...day.newChunkIds, ...day.specialChunkIds].filter((id) => !moved.has(id)) : []);
   const connectorIds = marker.remainingConnectorIds || [];
   const left = [...marker.remainingChunkOrder, ...connectorIds].filter((id) => onToday.has(id));
   return {

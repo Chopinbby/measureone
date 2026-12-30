@@ -3750,6 +3750,10 @@ For `tomorrow`:
 - `leftOnToday` on a marker names what the new schedule would have placed again
   but left on today's list. A day before today reads it as moved, the same as
   anything in the remainder.
+- "On today's list" means what the screen shows (`movedIdsForDay` taken out). A
+  task already moved to a later day is not on it, and counting it would take it
+  off the plan: past the date, a new date followed by a second reschedule or a
+  change of pace the same day did exactly that.
 - A marker with `keepsPast` is not a reschedule: nothing reads "Tasks
   rescheduled" because of it.
 

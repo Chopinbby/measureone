@@ -353,6 +353,16 @@ describe("[Pass 151] nothing drops out of the plan", () => {
     assert.ok(!("keptPlan" in withPlanRedrawn(before)), "a piece that never had it gains nothing");
   });
 
+  test("[regression, Pass 151] rescheduling twice on one day, past the date, drops nothing", () => {
+    // past the date, something practiced today, a new date, then a reschedule again the same day
+    const before = { ...practice(makePiece({ measures: 96, days: 10, dayNow: 16 }), [1]), lastLoggedAt: today };
+    const first = reschedule(before, { daysToLearn: 38, targetDate: addDaysISO(before.startDate, 37) });
+    assert.deepEqual(missing(first), []);
+    assert.deepEqual(missing(reschedule(first)), []);
+    // the same for a change of pace made after it
+    assert.deepEqual(missing(change(first, { ...first, practiceDaysPerWeek: 5 })), []);
+  });
+
   test("[regression, Pass 151] two devices: the kept days come from the same copy as the reschedule", () => {
     const base = practice(makePiece({ dayNow: 2 }), [1]);
     const rated = change(base, ease(base, 33, 36));

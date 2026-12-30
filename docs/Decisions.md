@@ -1794,7 +1794,8 @@ screen could not draw.
 showed the first two on the live version too; the third and fourth come from reading
 the code (the fourth was also seen in a browser against a stand-in account service).
 - A second reschedule can turn a past day that read "Tasks rescheduled" back to
-  behind. Likely cause: only the latest reschedule is asked what it moved.
+  behind. Likely cause: only the latest reschedule is asked what it moved. Much
+  rarer since this pass (7 against 300 in 3,000 random runs).
 - Splitting a chunk after a reschedule can, rarely, leave measures on no day
   (3 of 3,000 random runs).
 - A reschedule, and a change of pace, drop the later reviews of transitions.

@@ -1776,6 +1776,15 @@ days left removed the final run-through day.
 - Older, also on the live version: splitting a chunk after a reschedule can turn
   an empty past day into one that reads behind.
 
+**The reviewer's check of those fixes (2026-12-30): safe to merge after the
+owner's hand checks.** One more point, logged and not fixed (the reviewer's
+numbers, not reproduced by the builder).
+- After one rating change in the middle of a plan, the busiest day still ahead can
+  be heavier than on the live version: 25% or more heavier in 140 of 471 made-up
+  cases (130 before the second round of fixes). The typical day and the total work
+  are the same. One traced example: seven joins, each with one side already
+  practiced, land on one day (195 minutes against 160).
+
 **Left open.**
 - A new rating can still take a later review off the plan for a chunk skipped
   before today, when the new rating puts all its reviews on days already gone.

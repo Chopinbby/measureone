@@ -1443,6 +1443,22 @@ describe("planning what a restore / get changes would do (Pass 112)", () => {
 describe("merging what the account holds (Pass 112)", () => {
   const apply = (o) => applyAccountMerge({ localTechnique: reloadedTechnique(), ...o });
 
+  test("[regression, Pass 151] combining two copies draws the plan fresh: the reschedule and the kept days go together", () => {
+    const base = pieceOf("p1");
+    const keptPlan = { throughDay: 1, days: [{ dayNumber: 1, type: "learning", newChunkIds: ["c1"], specialChunkIds: [], reviewChunkIds: [], minutes: 10 }], efforts: {} };
+    const here = { ...withMore(base, 2), keptPlan, rescheduleMarker: { asOfDay: 2, remainingChunkOrder: [], remainingConnectorIds: [], previous: null } };
+    const there = withMore(base, 3);
+    const out = apply({
+      candidates: accountRowsToCandidates({ pieces: [acctRow(there, 4)], technique: null }),
+      localPieces: { p1: here },
+      accountRecord: syncedRecord({ p1: [base, 3] }),
+      ladderChoices: { p1: "existing" },
+    });
+    assert.deepEqual(out.counts.merged, ["Piece p1"]);
+    assert.equal(out.pieces.p1.rescheduleMarker, null);
+    assert.ok(!("keptPlan" in out.pieces.p1));
+  });
+
   test("restoring onto an empty device adds every piece with the account's created date, records it as synced, and nothing is left waiting", () => {
     const a = pieceOf("a", { createdAt: 5000 }), b = pieceOf("b", { createdAt: 6000 });
     const rows = { pieces: [acctRow(a, 3), acctRow(b, 1)], technique: null };

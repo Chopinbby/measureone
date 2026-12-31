@@ -1,7 +1,7 @@
 import { EFFORT_TO_MIN } from "./constants";
 import { daysBetweenInclusive } from "./utils";
 import { isInRevival } from "./revival";
-import { isReviewModelV2, reviewPriceShare, reviewWindowStatus, reviewPriorityParts, compareReviewPriority } from "./scheduling";
+import { isReviewModelV2, reviewPriceShare, reviewWindowStatus, reviewPriorityParts, compareReviewPriority, keptEffortFor } from "./scheduling";
 import { nextReviewForm, completeChunkSet } from "./reviewForms";
 
 /* ------------------------------------------------------------------ */
@@ -42,6 +42,13 @@ function addReturnForm(item, piece, chunkSet, chunk) {
   item.partnerIds = f.partnerIds;
   item.formChunk = f.formChunk;
   item.minutes = Math.round((f.formChunk.effort || chunk.effort || 1) * EFFORT_TO_MIN * reviewPriceShare(piece));
+}
+
+// Pass 151: on a day whose tasks were kept through a settings change, a review
+// still costs what it did before the change (see keptPlan, lib/scheduling.js).
+function keepTodaysPrice(item, piece, chunk, date) {
+  const kept = keptEffortFor(piece, chunk.id, daysBetweenInclusive(piece.startDate, date));
+  if (kept != null) item.minutes = Math.round((item.minutes * kept) / (chunk.effort || 1));
 }
 
 // Strictly "due as of asOfDate" — a chunk due tomorrow is not due here;
@@ -101,6 +108,7 @@ export function computeDueReviews(piece, chunkSet, asOfDate) {
       minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN),
     };
     addReturnForm(item, piece, chunkSet, chunk);
+    keepTodaysPrice(item, piece, chunk, asOfDate);
     // Pass 140 (review model 2, a base chunk with a window): `dueDate` is the
     // earliest day and `status` says where today sits in the window, "available"
     // from the earliest day, "due" from the latest (`latestDate`). Only these
@@ -169,6 +177,7 @@ export function computeDueOnDate(piece, chunkSet, date) {
       minutes: Math.round((chunk.effort || 1) * EFFORT_TO_MIN),
     };
     addReturnForm(item, piece, chunkSet, chunk);
+    keepTodaysPrice(item, piece, chunk, date);
     // Pass 140: on the new review plan this is the day the review's window
     // OPENS (`dueDate` is its earliest day), so it is "available", not due.
     const windowStatus = chunk.kind === "section" ? reviewWindowStatus(piece, entry, date) : null;

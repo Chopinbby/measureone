@@ -1347,6 +1347,14 @@ const MERGE_FIELDS_HANDLED_SEPARATELY = [
   "sortOrder",
 ];
 
+// An import, or two copies being combined, draws the plan fresh. The reschedule
+// marker and the days kept beside it (Pass 151, keptPlan) go together: kept days
+// left behind without their marker hid measures from the plan.
+export function withPlanRedrawn(piece) {
+  const { keptPlan, ...rest } = piece;
+  return { ...rest, rescheduleMarker: null };
+}
+
 // Merges a freshly-imported piece into the existing piece it matched,
 // non-destructively — see the field-level helpers above for the reasoning
 // on each piece. Caller is responsible for re-deriving workId (ensureWorkId)

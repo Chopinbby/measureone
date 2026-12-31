@@ -319,9 +319,35 @@ practice items, or pause this plan?" with both actions offered directly —
 Reschedule opens the same dialog as item 3 above; Pause sets the piece to
 `"paused"` immediately, no dialog. The displayed day count holds steady
 for a week at a time (14, then 21, then 28, ...) rather than changing
-daily. This can appear alongside `ScheduleBanner` — they're independent
-conditions and a piece can meet both at once. See
+daily. **Since Pass 151 only one of the two banners is shown**: a piece that is
+behind gets the behind banner alone, which says how long since anything was
+logged and carries both "Reschedule remaining days" and "Pause this plan".
+Rescheduling or changing the target date clears the quiet banner until another
+14 days pass with nothing logged. See
 [Algorithms.md](Algorithms.md#the-abandoned-plan-reminder-pass-83).
+
+**A short note says when (Pass 151).** Beside the difficulty grid, the chunk
+size choice, the measure count and the start date in Settings, one line says
+when the plan will change. In Daily Practice's "Reassess difficulty" form and
+"Split a chunk" panel the same line sits behind a small info icon beside the
+heading (hover, tap or keyboard focus shows it). None of it is shown during a
+revival.
+
+**Changing a setting does not change today (Pass 151).** After practice has been
+logged, a new difficulty rating, a new date or another plan setting leaves
+today's tasks and time estimate, and every earlier day, as they were, and takes
+effect from tomorrow. Rest days and the final run-through day stay where they
+were after a new rating. One exception: a chunk that stops being Difficult loses its
+focus block, from today and earlier days too. On the last day of a plan set by a
+date, or past that date, a new rating leaves the days as they are. With nothing
+logged yet, or after a change of measure count, chunk size or start date, it
+applies at once. A reschedule asked for on a day with practice already logged
+starts tomorrow and leaves every task on today's list, except on the last day of
+a plan, where there is no tomorrow and what is left goes onto today. A backup file imported into a piece, or two copies of a piece
+combined, draws the plan fresh: an earlier reschedule is not carried over, so days
+practiced out of step with the fresh plan can read as behind until a reschedule.
+See
+[Algorithms.md](Algorithms.md#what-stays-put-when-a-setting-changes-pass-151).
 
 4. Confirming sets `piece.rescheduleMarker` (and, when the dialog offered an
    extension, `daysToLearn`/`targetDate` too); `getEffectiveTimeline` then

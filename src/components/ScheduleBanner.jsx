@@ -1,5 +1,5 @@
-import { ArrowLeft, RotateCcw } from "lucide-react";
-import { shouldShowScheduleBanner, countBehindDays } from "../lib/scheduling";
+import { ArrowLeft, Pause, RotateCcw } from "lucide-react";
+import { shouldShowScheduleBanner, countBehindDays, daysSinceLastLogged } from "../lib/scheduling";
 
 /* ------------------------------------------------------------------ */
 /*  Schedule banner (shared by Overview, Today, and Timeline)         */
@@ -17,7 +17,7 @@ import { shouldShowScheduleBanner, countBehindDays } from "../lib/scheduling";
 // browsed one (Timeline/day-nav can set `currentDay` to a past or future
 // day), so this only ever takes `realCurrentDay` now — there's nothing else
 // here that needed the browsed day in the first place.
-export function ScheduleBanner({ piece, chunkSet, timeline, realCurrentDay, onReschedule, earliestBehindDay, onDayChange }) {
+export function ScheduleBanner({ piece, chunkSet, timeline, realCurrentDay, onReschedule, onPausePiece, earliestBehindDay, onDayChange }) {
   // Passed through so countBehindDays can recognize a connector that rode
   // along into a reschedule via a linked practice chunk, not just one
   // whose own id is directly listed on the marker — see isDayFullySwept
@@ -43,12 +43,21 @@ export function ScheduleBanner({ piece, chunkSet, timeline, realCurrentDay, onRe
   // Master Agenda's per-piece badge already uses.
   if (!shouldShowScheduleBanner(piece, chunkSet, timeline, behindDays)) return null;
   const hasCatchUp = earliestBehindDay != null && typeof onDayChange === "function";
+  // Pass 151: the one banner for a piece that is behind also says how long
+  // since anything was logged, and offers Pause beside Reschedule.
+  const quietDays = daysSinceLastLogged(piece);
+  const canPause = typeof onPausePiece === "function" && (piece.status || "active") === "active";
   return (
     <div className="schedule-banner">
       <div>
         <p className="schedule-banner-title">
           {behindDays} day{behindDays === 1 ? "" : "s"} behind schedule
         </p>
+        {quietDays > 0 && (
+          <p className="schedule-banner-sub">
+            Last practice logged {quietDays} day{quietDays === 1 ? "" : "s"} ago.
+          </p>
+        )}
         <p className="schedule-banner-sub">
           {hasCatchUp
             ? "Life happens. Rebalance incomplete tasks across your remaining plan days, or pick up where you left off."
@@ -62,6 +71,11 @@ export function ScheduleBanner({ piece, chunkSet, timeline, realCurrentDay, onRe
         {hasCatchUp && (
           <button className="ghost-btn" onClick={() => onDayChange(earliestBehindDay)}>
             <ArrowLeft size={15} /> Go to Day {earliestBehindDay}
+          </button>
+        )}
+        {canPause && (
+          <button className="ghost-btn" onClick={onPausePiece}>
+            <Pause size={15} /> Pause this plan
           </button>
         )}
       </div>

@@ -780,8 +780,11 @@ immediately in-session and vanished on reload. The floor is a genuine
 no-op whenever there's no active marker, or the marker's present but
 `daysToLearn` was never actually pushed past the recomputed value (the
 ordinary, non-extending reschedule path) — it only ever matters for a
-piece mid-extension. It also stops mattering the moment the piece is next
-saved from Settings, since that already clears `rescheduleMarker`.
+piece mid-extension. **Since Pass 151** a Settings save no longer simply
+clears the marker: see [What stays put when a setting
+changes](#what-stays-put-when-a-setting-changes-pass-151). A save that writes a
+new marker keeps the floor in force; one that applies at once (nothing logged
+yet, or a change of measures, chunking or start date) clears it as before.
 
 ### Minutes plans on review model 2 (Pass 143)
 
@@ -1115,6 +1118,11 @@ goes to the more recent change, and a chunk's practice record both sides changed
 left (a collection, a whole shape, the chunk grid, a tie) is a conflict as described here. The piece's
 place in the list is the older exception
 ([below](#display-parts-that-never-conflict-and-the-most-recent-reorder-pass-122b)).
+
+**The kept days and the reminder's restart date (Pass 151)** are never a question:
+the kept copy that reaches further wins and the later restart date wins. Where the two
+copies hold **different reschedules**, `keptPlan` follows whichever reschedule the merge
+takes, because one worked out beside the other reschedule can hide measures.
 
 `updatedAt` is the later of the two. `lastLoggedAt` is **recomputed from the merged
 piece's sessions** (the rule `validateAndMigratePiece` applies on every load), not
@@ -3655,7 +3663,11 @@ date string `daysBetweenInclusive` expects, so mixing the two in would
 silently break the day math), and whose plan isn't actually complete
 (`!isPlanActuallyComplete(piece, chunkSet, timeline)`, above). Once all of
 that holds, it requires at least 14 days since `lastLoggedAt`, returning
-`null` otherwise.
+`null` otherwise. **Since Pass 151** the 14 days are counted from the later of
+`lastLoggedAt` and `piece.reminderResetAt` (the day of the last reschedule or
+target-date change), so either of those clears the reminder until another 14
+quiet days pass. `daysSinceLogged` and `milestoneDays` still count from the
+last logged session.
 
 Returns `{ daysSinceLogged, milestoneDays, targetDatePassed }`:
 
@@ -3681,7 +3693,109 @@ own pre-existing `needsReschedule` per-piece flag (already computed inside
 work left"), not a second independent derivation of the same fact. See
 [Decisions.md](Decisions.md#scheduling) for why that banner is gated
 independently of the pre-existing "N days behind schedule" banner instead
-of merged into it.
+of merged into it (that is Master Agenda's aggregate banner).
+
+**Since Pass 151, one piece never shows both on Overview.** When the behind
+banner (`shouldShowScheduleBanner` with at least one behind day) is showing,
+this reminder is not rendered; the behind banner itself says "Last practice
+logged N days ago." (`daysSinceLastLogged`) and offers Reschedule and Pause
+this plan, on Overview, Timeline and Daily Practice.
+
+## What stays put when a setting changes (Pass 151)
+
+The plan is never stored: it is worked out from the piece's current settings. So
+before this pass, a new difficulty rating (or any Settings save) could rewrite
+today's tasks and the days already past. The rule now: **today and earlier days
+keep what they showed; a change applies from tomorrow.**
+
+`applyPlanChange(before, after)` (`lib/scheduling.js`) is the one function every
+change of a plan setting goes through: the Settings save, Daily Practice's
+difficulty reassessment and the review-plan switch. It returns
+`{ kind, piece }`:
+
+| Kind | When | What happens |
+| --- | --- | --- |
+| `same` | the plan comes out identical (a rename) | nothing is written |
+| `now` | nothing has been logged yet, or measures, chunk mode, chunk size or start date changed, or a change of pace gives a schedule that ends before tomorrow | the change applies at once and any kept days are dropped |
+| `tomorrow` | otherwise | the days up to today are saved on the piece and everything after is planned again. With no day after today in the plan (the last day, or a date plan past its date), every day shown stays and nothing is re-planned |
+
+For `tomorrow`:
+
+- `piece.keptPlan = { throughDay, days, efforts, moved? }` holds the days as they were
+  shown (`moved[day]` is what already read "Tasks rescheduled" on it, so later
+  practice cannot turn that day back into one that reads behind), and `getEffectiveTimeline` lays them over whatever it computes.
+  `efforts[day][chunkId]` keeps the old price **day by day**, so one day's figure
+  never stands in for another's: a past day holds the prices of what it lists, and
+  today holds every chunk's, because the live due list can put any of them on
+  today's screen (read through `keptEffortFor`). A later change keeps the figures
+  each day already had.
+- **A kept day never lists a task the piece no longer has.** A focus block goes
+  when its chunk stops being Difficult, and no screen can draw it, so it is left
+  out of the shown day together with its minutes. It stays in `keptPlan`, so
+  rating the chunk Difficult again brings it back. This is the one thing that does
+  not stay, and the warning line says so.
+- **The kept days never hide work.** If laying them over the plan would leave a
+  chunk not yet practiced on no day at all, the two no longer belong together (the
+  reschedule made beside them is gone), and the plan as worked out is shown.
+- A minutes plan whose new rating would end it before tomorrow keeps the length it
+  had.
+- `piece.rescheduleMarker` is written at tomorrow. A change of pacing (target
+  date, length, practice days, minutes per day, schedule mode; in a minutes plan
+  only the person's own numbers count, since a new rating also moves the derived
+  length) places missed work again, as a Settings save always did. Any other
+  change sets `keepsPast: true`: missed work stays on its day and keeps reading
+  behind, and later reviews are carried over from the full plan for everything
+  that is not placed again (practiced chunks, joins, and whatever stays on today
+  or a past day).
+- **A settings change keeps the plan's shape.** For a `keepsPast` marker the
+  remainder is laid on the week's rest days as the plan already had them
+  (`restFlags`), not on a week restarted at tomorrow, and keeps the final
+  run-through day however few practice days are left (`keepFinalDay`, as long as
+  one learning day comes before it). Restarting the week moved rest days, dropped
+  the carried-over reviews that landed on them, and with fewer than five practice
+  days left removed the run-through. What can still leave the plan is a review of a
+  chunk skipped before today, when the new rating moves all its reviews to days
+  already gone; working the plan out afresh does the same. A change of pace and a
+  reschedule lay the week out from their own first day, as they did before.
+- `leftOnToday` on a marker names what the new schedule would have placed again
+  but left on today's list. A day before today reads it as moved, the same as
+  anything in the remainder.
+- "On today's list" means what the screen shows (`movedIdsForDay` taken out). A
+  task already moved to a later day is not on it, and counting it would take it
+  off the plan: past the date, a new date followed by a second reschedule or a
+  change of pace the same day did exactly that.
+- A marker with `keepsPast` is not a reschedule: nothing reads "Tasks
+  rescheduled" because of it.
+- **Nothing is taken off today's saved list** (`movedIdsForDay`). A reschedule made
+  on a practiced day saves today in `keptPlan` and starts tomorrow, so today shows
+  every task it showed, including a review or a join the new schedule also places
+  later. A day is today's saved list only when `keptPlan` reaches it: a reschedule
+  made after the plan had ended saves no list for today, and what it places later
+  is not also shown there. Once the day is past, the ordinary rules judge it. Work
+  logged on a day is never read as moved off that day, a review included.
+
+**A reschedule the person asks for** goes through `withReschedule`. If something
+was logged today, today's list stays as it is and the new plan starts tomorrow;
+otherwise it starts today, as before. On the last day of a plan there is no
+tomorrow, so what is left goes onto today, as it did before this pass. Past days (and a practiced today) are kept
+when the new plan would otherwise redraw them: when it extends the plan, when days
+were already kept, or when it starts tomorrow. It also sets `reminderResetAt`.
+
+**Splitting a chunk** goes through `splitPlan`: a kept day shows both halves and
+the join to the next chunk under its new name, and the marker is re-taken from
+today only when it is a real reschedule and today is not being kept.
+
+**A plan brought in from somewhere else is drawn fresh.** A file import, and
+combining two copies of a piece from the account, go through `withPlanRedrawn`
+(`lib/storage.js`), which drops the reschedule marker and the kept days together:
+both were worked out from one copy's settings and practice, and the combined piece
+has neither. Decided 2026-12-30.
+
+`planChangeNote` words the line shown beside these controls (`PlanChangeNote.jsx`).
+It describes the rules above, so change both together.
+
+A plan that was already changed before this pass cannot be restored: the old
+tasks were never saved anywhere.
 
 ## Rescheduling
 

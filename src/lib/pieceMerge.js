@@ -721,6 +721,21 @@ export function planPieceMerge({ local, remote, base, choices = null, softWins =
     softSettled.push({ part: k, side: k === "createdAt" ? softSide : orderSide });
   });
 
+  // Pass 151: the kept past days and the reminder's restart date are never a question
+  // either. The kept copy reaching further wins (same reach: a fixed pick by content, so
+  // two devices agree), and the later restart date wins. Where the two copies hold
+  // different reschedules, the kept days go with the reschedule instead (below).
+  const quietFromRemote = [];
+  const takeQuietly = (k, remoteWins) => {
+    const i = conflictKeys.indexOf(k);
+    if (i < 0) return;
+    conflictKeys.splice(i, 1);
+    if (remoteWins) quietFromRemote.push(k);
+  };
+  const reach = (p) => (p.keptPlan ? p.keptPlan.throughDay : 0);
+  takeQuietly("keptPlan", reach(R) !== reach(L) ? reach(R) > reach(L) : String(fpR.keptPlan) > String(fpL.keptPlan));
+  takeQuietly("reminderResetAt", String(R.reminderResetAt || "") > String(L.reminderResetAt || ""));
+
   // Pass 126: a single-value setting both sides changed to different values goes to whichever
   // side changed it MORE RECENTLY (the dated note, else updatedAt: lib/settingTimes.js). A tie,
   // or nothing to compare, is not guessed: it stays a conflict. A setting the person has
@@ -839,6 +854,7 @@ export function planPieceMerge({ local, remote, base, choices = null, softWins =
     }
   };
   fromRemote.forEach(takeFromRemote);
+  quietFromRemote.forEach(takeFromRemote);
   softSettled.filter((s) => s.side === "remote").forEach((s) => takeFromRemote(s.part)); // "local": already in `merged`
   recencySettled.filter((s) => s.side === "remote").forEach((s) => takeFromRemote(s.part)); // "local": already in `merged`
   followsDateSide.filter((s) => s.side === "remote").forEach((s) => takeFromRemote(s.part)); // "local": already in `merged`
@@ -868,6 +884,13 @@ export function planPieceMerge({ local, remote, base, choices = null, softWins =
     if (joined === undefined) delete progress[id];
     else progress[id] = joined;
   });
+  // Pass 151: kept days were worked out beside one reschedule. Taken from the other
+  // copy they can hide measures, so they follow whichever reschedule was taken.
+  if (fpL.rescheduleMarker !== fpR.rescheduleMarker) {
+    const source = tookRemote.has("rescheduleMarker") ? R : L;
+    if (Object.prototype.hasOwnProperty.call(source, "keptPlan")) merged.keptPlan = source.keptPlan;
+    else delete merged.keptPlan;
+  }
   merged.progress = progress;
 
   // Pass 126: the dated notes of the merged piece, worked out the same whichever copy is

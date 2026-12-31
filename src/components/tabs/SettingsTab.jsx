@@ -4,6 +4,7 @@ import { NumberInput } from "../NumberInput";
 import { BasicsFields } from "../fields/BasicsFields";
 import { KeyText } from "./technique/KeyText";
 import { SkullCrossbones } from "../SkullCrossbones";
+import { PlanChangeNote } from "../PlanChangeNote";
 import { ReportProblemLink } from "../ReportProblemLink";
 import { CONTACT_ADDRESS, REPORT_LABEL } from "../../lib/reportProblem";
 import { keyOptionFor } from "./technique/format";
@@ -731,16 +732,16 @@ export function SettingsTab({
   return (
     <div className="tab-pane">
       <div className="tab-header"><h1>Edit piece settings</h1></div>
-      <div className="panel"><h3>Piece</h3><BasicsFields draft={editDraft} set={setEditDraft} onMultiPartChange={setMultiPart} /></div>
+      <div className="panel"><h3>Piece</h3><BasicsFields draft={editDraft} set={setEditDraft} onMultiPartChange={setMultiPart} measureCountNote={<PlanChangeNote piece={piece} change="measureCount" />} /></div>
       <div className="panel"><h3>Sections</h3><SectionsEditor draft={editDraft} set={setEditDraft} /></div>
       {/* Tempo zones sits right after Sections, matching the Wizard's order
           — sections are the more natural thing to set first, and tempo
           zones can copy their ranges from them (BpmZonesEditor's "Copy
           ranges from sections" button). */}
       <div className="panel"><h3>Tempo zones</h3><BpmZonesEditor draft={editDraft} set={setEditDraft} /></div>
-      <div className="panel"><h3>Difficulty</h3><DifficultyEditor draft={editDraft} set={setEditDraft} /></div>
+      <div className="panel"><h3>Difficulty</h3><PlanChangeNote piece={piece} change="difficulty" /><DifficultyEditor draft={editDraft} set={setEditDraft} /></div>
       <div className="panel"><h3>Recurring material</h3><RecurringEditor draft={editDraft} set={setEditDraft} /></div>
-      <div className="panel"><h3>Schedule</h3><ScheduleFields draft={editDraft} set={setEditDraft} isRevival={!!editDraft.revival?.active} /></div>
+      <div className="panel"><h3>Schedule</h3><ScheduleFields draft={editDraft} set={setEditDraft} isRevival={!!editDraft.revival?.active} chunkSizeNote={<PlanChangeNote piece={piece} change="chunkSize" />} startDateNote={<PlanChangeNote piece={piece} change="startDate" />} /></div>
       <div className="panel"><h3>Maintenance ladder</h3><LadderConfigEditor draft={editDraft} set={setEditDraft} /></div>
       {/* Pass 91 (experimental v1) — shown unconditionally, unlike the
           revival panel below: this is the "can change later" affordance the

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NumberInput } from "../../NumberInput";
 import { formatRange } from "../../../lib/utils";
 import { DIFFICULTY_META } from "../../../lib/constants";
+import { PlanChangeTip } from "../../PlanChangeNote";
 
 // `compact` (opt-in, default false — every existing caller is unaffected)
 // drops the wrapping `.panel reassess-panel` card and the collapsed-state
@@ -30,7 +31,9 @@ export function ReassessPanel({ piece, todaysRanges, onReassessRange, compact = 
     )
   ) : (
     <>
-      <h3>Reassess difficulty by measure</h3>
+      <PlanChangeTip piece={piece} change="difficulty">
+        <h3>Reassess difficulty by measure</h3>
+      </PlanChangeTip>
       <p className="wizard-hint">Pick a range and a new rating. Difficulty is tracked measure by measure, same as setup.</p>
       <div className="reassess-quickpicks">
         {todaysRanges.map((r) => (

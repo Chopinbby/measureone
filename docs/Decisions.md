@@ -1772,7 +1772,8 @@ days left removed the final run-through day.
 - Switching a piece's review plan on a practiced day can change today's due list.
 - Older, also on the live version: a date plan past its date with only a little
   left, after a plain Reschedule, can show the leftover measures on no screen. The
-  reviewer proposed it as its own task.
+  reviewer proposed it as its own task. **Fixed 2027-01-01**
+  ([below](#leftover-work-past-a-plans-end-2027-01-01)).
 - Older, also on the live version: splitting a chunk after a reschedule can turn
   an empty past day into one that reads behind.
 
@@ -1838,6 +1839,41 @@ the code (the fourth was also seen in a browser against a stand-in account servi
 - "Get changes" on a piece changed on both devices takes the newer copy's settings
   and drops the reschedule, so it can put back an older target date. Review and the
   automatic update merge by part and keep it.
+
+### Leftover work past a plan's end (2027-01-01)
+
+**The bug.** A date plan past its date with only a little left: Reschedule asked no
+question about the date (the work "fit" the one day counted as left), saved a marker
+later than the plan's last day, and the work showed on no screen. Nothing was deleted.
+The marker's day was clamped to the last day where the work is placed
+(`computeEffectiveTimeline`) and not where a day is judged to be before or after the
+reschedule (`movedIdsForDay`, `classifyDayCompletion`).
+
+**Decided (the owner, 2027-01-01): Reschedule moves a passed target date**, however
+little is left, as "Reschedule all" already did. The Pass 39 follow-up had decided the
+same ("not just doesn't fit"), but its check sat inside the doesn't-fit branch.
+
+**Fixed.**
+- The two readers clamp the marker's day like the placement does (`markerDay`). This is
+  read-side, so a piece already saved this way shows its work again with no data change:
+  on the plan's last day, which is the day Daily Practice shows.
+- A copy of past days kept by Pass 151 no longer covers a last day that holds the
+  leftover.
+- `rescheduleExtensionFor` offers the new date whenever the date has passed.
+- A run-through day before the plan's last day is not owed (`classifyDayCompletion`). It
+  is a kept copy of an older plan's last day, nothing could clear it, and with the date
+  now moving it read "1 day behind" for good. Pass 151 had already done this to
+  "Reschedule all" and "Change target date".
+
+Tests: `test/reschedule-past-date.test.mjs`, each part broken on purpose and caught.
+
+**Left open.**
+- A minutes-a-day piece past its length, after "Reschedule all" and then opened, gets
+  the leftover two weeks ahead (the automatic extension). Seen in a lib-level run, not
+  changed.
+- A piece saved the broken way that then had a rating change (possible only between the
+  Pass 151 release and this fix) may keep the work listed as moved. Moving the target
+  date later places it again.
 
 ## Spaced repetition & maintenance
 

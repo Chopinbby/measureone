@@ -299,7 +299,8 @@ week-vs-all-time and heatmap-window choices.
      existing window.
    - `"days"` mode, target date already fully passed: **one button
      only** — "Change target date." Cramming everything into what's
-     effectively a single already-past day isn't offered here; it doesn't
+     effectively a single already-past day isn't offered here, even when
+     what is left would fit one day; it doesn't
      help and can leave the piece permanently unrecognized as behind
      schedule afterward (see [Decisions.md](Decisions.md#open-questions)).
    - `"minutes"` mode: always a single action — extend the plan to fit at

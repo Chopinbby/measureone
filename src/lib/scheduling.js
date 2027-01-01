@@ -1451,6 +1451,16 @@ function computeEffectiveTimeline(piece, chunkSet, marker, options = {}) {
   };
 }
 
+// The day a marker's remainder sits on. Past the end of the plan it is the last
+// day (computeEffectiveTimeline clamps it there), so everything that asks whether
+// a day is before or after the reschedule has to clamp it the same way. Compared
+// unclamped, the last day counted as "before" and read its own work as moved, and
+// the work showed on no screen.
+function markerDay(piece, marker) {
+  const length = Number(piece.daysToLearn);
+  return length >= 1 ? Math.min(marker.asOfDay, length) : marker.asOfDay;
+}
+
 export function getEffectiveTimeline(piece, chunkSet, options = {}) {
   return withKeptDays(computeEffectiveTimeline(piece, chunkSet, piece.rescheduleMarker, options), piece, chunkSet);
 }
@@ -1474,7 +1484,11 @@ export function getEffectiveTimeline(piece, chunkSet, options = {}) {
 function withKeptDays(timeline, piece, chunkSet) {
   const kept = piece.keptPlan;
   if (!kept || !Array.isArray(kept.days)) return timeline;
-  const through = Math.min(kept.throughDay, kept.days.length, timeline.days.length);
+  // A reschedule made after the plan had ended puts its work on the last day, so
+  // a kept copy of that day would cover it.
+  const marker = piece.rescheduleMarker;
+  const onLastDay = marker && !marker.keepsPast && marker.asOfDay > timeline.days.length;
+  const through = Math.min(kept.throughDay, kept.days.length, timeline.days.length - (onLastDay ? 1 : 0));
   if (!(through >= 1)) return timeline;
   // A kept day can name a task the piece no longer has: a focus block goes when its
   // chunk stops being Difficult. No screen can draw it, so it is left out, with its
@@ -2034,7 +2048,10 @@ export function classifyDayCompletion(day, piece, currentDay, chunkById = {}) {
   if (!allIds.length) return "empty";
   if (day.type === "consolidation") {
     const consolidationDoneDays = (piece.progress["__consolidation__"] || {}).doneDays || [];
-    return consolidationDoneDays.includes(day.dayNumber) ? "done" : "behind";
+    if (consolidationDoneDays.includes(day.dayNumber)) return "done";
+    // A run-through is on a plan's last day. One before it is a kept copy of an
+    // older plan's last day: a reschedule cannot move it, so it is not owed.
+    return day.dayNumber < Number(piece.daysToLearn) ? "empty" : "behind";
   }
   const moved = movedIdsForDay(day, piece, chunkById);
   // A day IN the rescheduled remainder (at or after the marker's day) can list
@@ -2055,7 +2072,7 @@ export function classifyDayCompletion(day, piece, currentDay, chunkById = {}) {
   const introOrConnectorIds = new Set([...day.newChunkIds, ...day.specialChunkIds]);
   const doneEarlier = (id) =>
     marker != null &&
-    day.dayNumber >= marker.asOfDay &&
+    day.dayNumber >= markerDay(piece, marker) &&
     introOrConnectorIds.has(id) &&
     ((piece.progress[id] || {}).doneDays || []).some((d) => d < day.dayNumber);
   const ids = allIds.filter((id) => !moved.has(id) && !doneEarlier(id));
@@ -2156,7 +2173,7 @@ export function movedIdsForDay(day, piece, chunkById = {}) {
   // (`keptPlan`). A reschedule made after the plan had ended saves no list for today.
   const keptThrough = (piece.keptPlan && piece.keptPlan.throughDay) || 0;
   const todaysKeptList = day.dayNumber === elapsedDay(piece) && day.dayNumber <= keptThrough;
-  if (marker == null || day.dayNumber >= marker.asOfDay || todaysKeptList || !ids.length) {
+  if (marker == null || day.dayNumber >= markerDay(piece, marker) || todaysKeptList || !ids.length) {
     return new Set(keptMoved);
   }
   const introOrConnectorIds = new Set([...day.newChunkIds, ...day.specialChunkIds]);
@@ -2296,6 +2313,21 @@ export function computeReschedulePastPlanExtension(piece, anchorDay, requiredDay
   const daysToLearn = anchorDay - 1 + requiredDays;
   const targetDate = piece.scheduleMode === "minutes" ? null : addDaysISO(piece.startDate, daysToLearn - 1);
   return { daysToLearn, targetDate };
+}
+
+// A plan set by a date that has run out. There is no day left inside it to move
+// work to, however little there is.
+export function isPastTargetDate(piece, timeline) {
+  return piece.scheduleMode !== "minutes" && elapsedDay(piece) > timeline.days.length;
+}
+
+// What the single Reschedule button offers besides moving work into the days
+// left: a longer plan when the work doesn't fit, or when the target date has
+// passed. null when neither, and the work is moved within the plan as it is.
+export function rescheduleExtensionFor(piece, timeline, { fits, requiredDays }) {
+  const pastDate = isPastTargetDate(piece, timeline);
+  if (fits && !pastDate) return null;
+  return { ...computeReschedulePastPlanExtension(piece, elapsedDay(piece), requiredDays), pastDate };
 }
 
 // "Reschedule all" (Pass 21) — the multi-piece form of what the per-piece
@@ -2454,10 +2486,9 @@ export function planRescheduleForPieces(pieces) {
       // button needed; giving it a second, differently-sized fix here would
       // just reintroduce two formulas answering the same question. See
       // docs/Decisions.md#scheduling.
-      const extend =
-        piece.scheduleMode !== "minutes" && elapsedDay(piece) > timeline.days.length
-          ? computeReschedulePastPlanExtension(piece, elapsedDay(piece), fit.requiredDays)
-          : null;
+      const extend = isPastTargetDate(piece, timeline)
+        ? computeReschedulePastPlanExtension(piece, elapsedDay(piece), fit.requiredDays)
+        : null;
 
       plans.push({
         pieceId,

@@ -47,7 +47,7 @@ import {
   splitPracticeChunk,
   splitPointsAfterStructureEdit,
 } from "./lib/chunking";
-import { getEffectiveTimeline, withLiveReviewStatus, computeRescheduleRemainder, planRescheduleForPieces, findStuckBehindPieces, estimateRescheduleFit, computeMinutesModeAutoExtend, isPlanActuallyComplete, computeReschedulePastPlanExtension, splitPlan, tier1DoneAfterSession, ladderContextFor, isReviewModelV2, applyPlanChange, withReschedule, placeRemainder } from "./lib/scheduling";
+import { getEffectiveTimeline, withLiveReviewStatus, computeRescheduleRemainder, planRescheduleForPieces, findStuckBehindPieces, estimateRescheduleFit, computeMinutesModeAutoExtend, isPlanActuallyComplete, rescheduleExtensionFor, splitPlan, tier1DoneAfterSession, ladderContextFor, isReviewModelV2, applyPlanChange, withReschedule, placeRemainder } from "./lib/scheduling";
 import { pieceWithReviewModel } from "./lib/minutesPlan";
 import { computeRevivalPlan, isInRevival } from "./lib/revival";
 import { computeLadderAdvance, applyRunThroughFlag, withDueByDate, dueBySnapshot, restoreDueByFromSnapshot } from "./lib/ladder";
@@ -4268,7 +4268,10 @@ export default function App() {
           ? `This will rebalance the ${chunkCount} chunk(s) you haven't started yet across the days left in your plan. Chunks you've already practiced stay where they are. Continue?`
           : `This will rebalance the ${connectorCount} transition(s)/focus block(s) you haven't started yet across the days left in your plan. Everything you've already practiced stays where it is. Continue?`;
     let suggestion = null;
-    if (!fits) {
+    // A longer plan is offered when the work doesn't fit, and always once the
+    // target date has passed (rescheduleExtensionFor, lib/scheduling.js).
+    const extension = rescheduleExtensionFor(piece, timeline, { fits, requiredDays });
+    if (extension) {
       // Extends the plan just far enough that requiredDays worth of days are
       // actually available *from today* — same requiredDays estimate above,
       // no separate calculation. Shared with planRescheduleForPieces' bulk
@@ -4282,11 +4285,7 @@ export default function App() {
       // reschedule clicks to actually catch up (confirmed in manual
       // testing: a piece 10 days past a 5-day plan took three successive
       // clicks to converge).
-      const { daysToLearn: newDaysToLearn, targetDate: suggestedTargetDate } = computeReschedulePastPlanExtension(
-        piece,
-        elapsedDay(piece),
-        requiredDays
-      );
+      const { daysToLearn: newDaysToLearn, targetDate: suggestedTargetDate, pastDate } = extension;
       if (piece.scheduleMode === "minutes") {
         // No target date to suggest changing — one was never set in this
         // mode (minutesPerDay is the fixed input, daysToLearn the derived
@@ -4297,9 +4296,10 @@ export default function App() {
         // a choice. targetDate stays null so the modal renders one button.
         suggestion = { targetDate: null, daysToLearn: newDaysToLearn };
         message = `Heads up: at your current pace (${formatMinutes(piece.minutesPerDay)}/day), what's left realistically needs about ${requiredDays} more ${dayWord(requiredDays)}, but only ${availableDays} ${dayWord(availableDays)} ${remainWord(availableDays)} in this plan.\n\nRescheduling will extend your plan to ${newDaysToLearn} days total, at the same pace, so everything fits. Continue?`;
-      } else if (elapsedDay(piece) > timeline.days.length) {
+      } else if (pastDate) {
         // The piece's target date has already fully passed — not just a
-        // tight window, an actually-expired one. "Reschedule into current
+        // tight window, an actually-expired one, even when what's left is
+        // small enough to "fit" that one day. "Reschedule into current
         // plan days" packs everything onto what's effectively a single
         // already-past day (availableDays floors at 1 here); doing that
         // once is exactly what let a piece go permanently invisible to

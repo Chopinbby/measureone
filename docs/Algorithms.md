@@ -4026,7 +4026,9 @@ Pass 39, on whether the piece's own plan has already fully elapsed:**
 - **`"days"` mode, but the piece's target date has *already fully
   passed*
   (`elapsedDay(piece) > timeline.days.length`; Pass 39 follow-up):** only
-  one button — "Change target date." "Reschedule into the current plan
+  one button — "Change target date", **whether or not the work fits**
+  (`rescheduleExtensionFor`; see [A marker past the plan's end](#a-marker-past-the-plans-end)).
+  "Reschedule into the current plan
   days" is not offered here: `estimateRescheduleFit`'s `availableDays`
   floors at 1 in this state, so that option would pack every remaining
   chunk onto what's effectively a single already-past day. Confirmed as a
@@ -4388,6 +4390,23 @@ built first, removed); dropping the chunk from the marker at merge time (a marke
 contents decide where every other remainder chunk goes, so removing one moves chunks the
 learner has already logged against their old days). Tests: `[regression, Pass 117]` in
 `test/scheduling.test.mjs`, each boundary above broken on purpose and caught.
+
+### A marker past the plan's end
+
+A marker's `asOfDay` is the real elapsed day, so on a plan that has run out it is
+later than the last day. The remainder is placed on the last day (clamped), and
+everything that asks whether a day is before or after the reschedule clamps the same
+way (`markerDay`). Compared unclamped, the last day read its own work as moved and it
+showed on no screen. Three things follow from the same state:
+
+- a copy of past days (`keptPlan`) never covers that last day;
+- a run-through day before the plan's last day is never owed: it is a kept copy of an
+  older plan's last day;
+- "Reschedule all" and the single button both give a date plan past its date a new
+  date, so only a Settings save, a minutes-a-day plan or older saved data leaves a
+  marker past the end.
+
+Tests: `test/reschedule-past-date.test.mjs`.
 
 ## Revival
 

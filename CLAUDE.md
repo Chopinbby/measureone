@@ -493,6 +493,10 @@ chunking, scheduling, and confidence are actually computed, see
   day never lists a task the piece no longer has (a screen looks every listed id up and would break). A settings change
   (`keepsPast`) keeps the week's rest days and the final run-through day, and `movedIdsForDay` takes nothing off today's saved list. See
   [`docs/Algorithms.md`](docs/Algorithms.md#what-stays-put-when-a-setting-changes-pass-151).
+- **A marker's `asOfDay` can be later than the plan's last day (a plan that has run out), so never compare a day number with it directly:
+  use `markerDay` (`lib/scheduling.js`).** The remainder is placed on the last day, and a reader that compares unclamped reads that day's own
+  work as moved, so it shows on no screen. The single Reschedule button moves a passed target date however little is left
+  (`rescheduleExtensionFor`). `test/reschedule-past-date.test.mjs`; [`docs/Algorithms.md`](docs/Algorithms.md#a-marker-past-the-plans-end).
 - **The new review plan reaches the ladder only through `computeLadderAdvance`'s fourth argument, and `ladderConfig.overrides` is never
   given a default (Pass 139).** `ladderContextFor` (`lib/scheduling.js`) builds the context (`{ passesNeeded, canPromote, maxCredit, reviewWindow }`, the last added in Pass 140) and
   returns `null` for a piece on today's plan and for anything but a base practice chunk; `null` leaves the function exactly as it was
